@@ -64,6 +64,13 @@
 - 관리자 로그인·검증용 업체 반려는 사용자 확인 완료(2026-11-16). 작업 기록 누락 수정(`20261116131456`) 운영 적용 완료. 이전 누락 기록은 복원하지 않으며 이후 변경부터 기록한다.
 - 작업 기록 회귀 검사: `npx supabase db query --remote --file scripts/check-admin-actions.sql --yes`. 실행 전 운영 DB 검사임을 사용자에게 알린다. 등록된 관리자와 검증용 업체 대표가 필요하며, 관리자 변경 기록·변경 전후 값·일반 회원 권한을 검사하고 마지막에 시험 변경과 기록을 모두 원복한다.
 
+### Meta 개발자 초기 설정
+
+1. 맘픽을 운영하는 페이스북 계정으로 로그인한다. 처음 이용할 때는 계정 소유자가 Meta 개발자 등록과 본인 확인을 진행한다. [Meta 개발자 등록](https://developers.facebook.com/documentation/development/register)
+2. Meta 개발자 대시보드에서 앱을 만들고 **Manage messaging & content on Instagram** 사용 사례를 선택한다. 앱 이름으로 `맘픽 관리자`를 사용할 수 있다. [Meta 앱 만들기](https://developers.facebook.com/documentation/development/create-an-app)
+3. `@mompik_2026`을 관리하는 Meta 비즈니스 포트폴리오를 앱에 연결한다. 앱을 만든 뒤 **Use cases → Manage messaging & content on Instagram → Customize → API setup with Unified login**에서 연결을 설정한다. [통합 로그인 설정](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started)
+4. 개발 모드에서 `@mompik_2026`을 인스타그램 테스터로 추가하고 인스타그램 웹의 **설정 → 웹사이트 권한 → 앱 및 웹사이트 → 테스터 초대**에서 승인한다. DM과 공동 작업자 초대 테스트에는 `instagram_basic`, `instagram_manage_messages`가 필요하다. [Meta 테스트 계정 안내](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started#step-2--generate-a-test-access-token) · [권한 문서](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/permissions)
+
 ### 인스타그램 DM 로컬 테스트
 
 - 개발 서버에서 관리자 계정으로 로그인하고 인스타그램 DM을 연다. 화면 상단에 맘픽이 직접 보낸 공동게시물 제안의 예시가 표시된다. ‘공동게시물 문의로 테스트’를 누른 뒤 ‘어느 계정을 검색하면 돼요?’처럼 후속 질문을 입력해 답장이 앞선 DM을 이어가는지 확인한다. [인스타그램 DM](http://127.0.0.1:3001/instagram)
