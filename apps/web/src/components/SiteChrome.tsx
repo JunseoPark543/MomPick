@@ -3,11 +3,6 @@ import Link from "next/link";
 
 import { PRIVACY_URL, TERMS_URL } from "@/lib/links";
 
-const NAV = [
-  { href: "/", label: "서비스" },
-  { href: "/partners", label: "입점 안내" },
-];
-
 export function SiteHeader() {
   return (
     <header className="bg-white">
@@ -15,12 +10,16 @@ export function SiteHeader() {
         <Link href="/" aria-label="맘픽 홈">
           <Image src="/brand/logo-header.png" alt="맘픽" width={68} height={38} preload />
         </Link>
-        <nav className="flex gap-8 text-[15px] font-semibold text-sub">
-          {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className="hover:text-foreground">
-              {item.label}
-            </Link>
-          ))}
+        <nav aria-label="주 메뉴" className="flex items-center gap-4 text-[15px] font-semibold text-sub sm:gap-8">
+          <Link href="/" className="hover:text-foreground">
+            서비스
+          </Link>
+          <Link
+            href="/partners"
+            className="inline-flex min-h-11 items-center rounded-full border border-brand/35 bg-brand/10 px-4 font-bold text-foreground transition-colors hover:bg-brand/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            입점하기
+          </Link>
         </nav>
       </div>
     </header>

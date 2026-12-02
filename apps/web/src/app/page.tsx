@@ -27,7 +27,7 @@ export default function HomePage() {
           함께 키우는 육아
         </h1>
         <p className="mt-6 max-w-[560px] text-[18px] leading-[1.75] text-sub md:text-[20px]">
-          맘픽은 0~24개월 아이를 키우는 보호자를 위한 동네 육아 앱이에요. 같은 동네, 같은 달에 태어난 아이의 엄마들과 이야기하고 육아용품을 나눠요.
+          맘픽은 0~24개월 아이를 키우는 보호자를 위한 동네 육아 서비스예요. 같은 동네, 같은 달에 태어난 아이의 엄마들과 이야기하고 육아용품을 나눠요.
         </p>
         <a href={APP_WEB_URL} className="mt-10 inline-block text-[17px] font-semibold text-brand hover:underline">
           웹에서 맘픽 둘러보기 ↗
