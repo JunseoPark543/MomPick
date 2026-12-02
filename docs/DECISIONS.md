@@ -36,6 +36,7 @@
 ## 배포·구조
 - **앱 고유 ID**: `com.mompick.app` (Android·iOS 공통, 바꿀 수 없음).
 - **배포 순서**: 웹(EAS Hosting) + 안드로이드 테스트 APK 먼저. 아이폰은 Apple 개발자 계정 생기면 TestFlight.
+- **변경 (2026-12-02)** 맘픽은 구매자·판매자·관리자·대표 웹으로 운영한다. 구매자 웹은 `apps/mobile`의 기존 Expo 코드를 사용한다. iOS·Android 앱 개발과 스토어 배포는 개발 범위에서 제외한다.
 - **저장소 구조** (2026-11-16): 모노레포 — 구매자 앱(Expo), 판매자 웹·관리자 웹(Next.js, Vercel), 공통 Supabase. npm 워크스페이스.
 - **DB 변경**: Supabase CLI(`supabase/migrations/` + `npm run db:push`). 대시보드에 SQL 붙여넣기는 하지 않는다.
 - **DB 타입**: `npm run db:types` 로 자동 생성 → `@mompick/shared`. 자동 타입이 모르는 규칙(서버가 채우는 칸, null 허용 인자)은 `packages/shared/src/index.ts` 에서 보정.

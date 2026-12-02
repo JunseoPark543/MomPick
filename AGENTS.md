@@ -26,8 +26,8 @@
 **평소에도**: 기능 하나를 끝낼 때마다 `docs/STATUS.md` 를 갱신해서 같은 커밋에 넣는다. (전환을 미리 말하지 않고 갑자기 바뀌어도 이어서 할 수 있게)
 
 ## 이 프로젝트는
-맘픽은 영유아(0~24개월)를 키우는 엄마·보호자를 위한 육아 플랫폼 앱이다.
-**동네·동기 모임 커뮤니티 + 유아용품 중고거래 + 이유식·육아용품 특가 주문 + 유아용품 살균 서비스 신청**을 하나의 앱에서 제공하고,
+맘픽은 영유아(0~24개월)를 키우는 엄마·보호자를 위한 육아 플랫폼 웹 서비스다.
+**동네·동기 모임 커뮤니티 + 유아용품 중고거래 + 이유식·육아용품 특가 주문 + 유아용품 살균 서비스 신청**을 한곳에서 제공하고,
 **맘 등급(씨앗→싹트→나무→숲) 시스템**으로 활동과 재방문을 늘리는 것이 핵심 전략이다.
 
 지금 단계는 **빠르게 배포 가능한 데모(MVP)** 를 만드는 것이다. 데모를 그대로 키워 실제 서비스로 배포할 예정이므로, 빠르게 만들되 나중에 버려야 하는 구조는 피한다.
@@ -46,7 +46,7 @@
 ## 저장소 구조 (모노레포, npm 워크스페이스)
 ```
 mompick/
-├─ apps/mobile/       구매자 앱 (Expo). 앱 전용 규칙은 apps/mobile/AGENTS.md
+├─ apps/mobile/       구매자 웹 (Expo). 개발 규칙은 apps/mobile/AGENTS.md
 ├─ apps/seller/       판매자 웹 — Next.js 16, Vercel `seller.mompik.com`. 관리자 웹과 같은 구조 (apps/seller/AGENTS.md)
 ├─ apps/admin/        관리자 웹 — Next.js 16, Vercel `admin.mompik.com`. 앱 전용 규칙은 apps/admin/AGENTS.md (Next 16 문서를 먼저 읽을 것)
 ├─ apps/web/          대표(소개) 페이지 — 메인(예비 회원용) + /partners(입점 안내). Next.js 16, Vercel `mompik.com`
@@ -59,7 +59,7 @@ mompick/
 ## 자주 쓰는 명령어 (맨 위 폴더에서)
 | 명령어 | 하는 일 |
 |---|---|
-| `npm run mobile` | 구매자 앱 개발 서버 |
+| `npm run web --workspace @mompick/mobile` | 구매자 웹 개발 서버 |
 | `npm run admin` | 관리자 웹 개발 서버 (http://localhost:3001) |
 | `npm run seller` | 판매자 웹 개발 서버 (http://localhost:3002) |
 | `npm run web` | 대표 페이지 개발 서버 (http://localhost:3000) |
@@ -71,11 +71,11 @@ mompick/
 | `cd apps/mobile && npx tsc --noEmit` | 타입 검사 (작업 끝내기 전에 꼭) |
 
 ## 기술 구성
-- **구매자 앱**: Expo SDK 58 (React Native) + TypeScript, 화면 이동은 Expo Router (`apps/mobile/src/app/`)
-- **대상**: iOS, Android, 웹 (하나의 코드)
+- **구매자 웹**은 Expo SDK 58 (React Native Web)과 TypeScript를 사용한다. 화면 이동은 Expo Router (`apps/mobile/src/app/`)로 처리한다.
+- **개발 대상**은 구매자·판매자·관리자·대표 웹이다. iOS·Android 앱 개발, 빌드, 스토어 제출은 개발 범위에서 제외한다 (2026-12-02 사용자 결정).
 - **서버·DB**: Supabase (Auth 로그인, Postgres DB, Realtime 채팅, Storage 이미지). 서버 계산은 DB 함수(RPC), 실제 결제 연동부터는 Edge Functions
 - **DB 변경**: SQL 파일(`supabase/migrations/`) + Supabase CLI. 대시보드에 직접 붙여넣지 않는다
-- **배포**: 웹 4개 모두 Vercel (GitHub `main` 에 올리면 자동 배포) — 대표 `mompik.com`, 구매자 웹 `app.`, 판매자 `seller.`, 관리자 `admin.`. 폰 앱은 EAS Build → EAS Submit. 자세한 건 `docs/DEPLOY.md`
+- 대표 `mompik.com`, 구매자 웹 `app.`, 판매자 `seller.`, 관리자 `admin.`은 GitHub `main`에 올라가면 Vercel에 자동 배포된다. 자세한 배포 방법은 `docs/DEPLOY.md`를 참고한다.
 - **관리자·판매자 웹**: Next.js 16(App Router, Cache Components) + Tailwind + `@supabase/ssr`. 화면은 `"use client"` 로 로그인 후 브라우저에서 데이터를 불러온다(`lib/useLoad.ts`). 브라우저에는 publishable 키만, 권한은 RLS 가 지킨다. React 버전은 구매자 앱과 같게 맞춘다(모노레포에 한 벌만). 주소를 읽는 화면(usePathname·동적 경로)은 레이아웃에서 `<Suspense>` 로 감싼다(Cache Components 규칙).
 - **공통 이름표**: DB 값 → 화면 글자(신고 사유, 업체 상태, 배송 상태 등)는 `@mompick/shared` 의 `labels.ts` 에 둔다.
 - 디자인: 따뜻하고 깔끔한 톤, 큰 글씨와 큰 버튼 (한 손으로 아이를 안고 쓰는 상황을 고려). 대표 색은 로고 분홍 `#ED5D66`
@@ -89,7 +89,7 @@ mompick/
 - DB 를 바꾼 뒤 `npx supabase db advisors --remote --type security` 로 보안 점검을 돌린다.
 - 사용자는 **성인 보호자**만. 아이 정보는 **출생 연월(월령 계산용)** 만 받는다. 아이 실명·사진·건강 정보는 받지 않는다.
 - 동네는 동 단위까지만 저장하고, 정확한 주소는 주문·살균 신청 때만 받는다.
-- 앱 안에 **회원 탈퇴** 기능과 **게시글·채팅 신고/차단** 기능을 둔다 (스토어 심사 필수).
+- 구매자 웹에 **회원 탈퇴** 기능과 **게시글·채팅 신고/차단** 기능을 둔다.
 - "인증", "안전 보장", "공식" 같은 표현은 쓰지 않는다. 대신 "맘픽 확인", "구매 확인 후기" 같은 표현을 쓴다.
 - 등급·혜택을 받고 쓴 후기에는 "혜택 제공" 표시를 붙일 수 있게 데이터 구조를 만든다.
 
@@ -142,5 +142,5 @@ mompick/
 6. 살균 서비스 신청
 7. 맘 등급·배지·쿠폰 + 오픈런 선구매
 8. 회원 탈퇴·차단, 개인정보처리방침 화면
-9. 웹 배포 → 앱 빌드 → 테스트 배포
+9. 웹 배포와 브라우저 검증
 10. 저장소 확장: 모노레포 → Supabase CLI·공통 타입 → 판매자·관리자 역할(DB) → 관리자 웹 → 판매자 웹
