@@ -64,6 +64,12 @@
 - 관리자 로그인·검증용 업체 반려는 사용자 확인 완료(2026-11-16). 작업 기록 누락 수정(`20261116131456`) 운영 적용 완료. 이전 누락 기록은 복원하지 않으며 이후 변경부터 기록한다.
 - 작업 기록 회귀 검사: `npx supabase db query --remote --file scripts/check-admin-actions.sql --yes`. 실행 전 운영 DB 검사임을 사용자에게 알린다. 등록된 관리자와 검증용 업체 대표가 필요하며, 관리자 변경 기록·변경 전후 값·일반 회원 권한을 검사하고 마지막에 시험 변경과 기록을 모두 원복한다.
 
+### 인스타그램 DM 로컬 테스트
+
+- 개발 서버에서 관리자 계정으로 로그인하고 [인스타그램 DM](http://127.0.0.1:3001/instagram)을 연다. ‘입점 문의로 시작’을 누른 뒤 ‘거기서 눌러야 할 버튼 이름은 뭐예요?’처럼 후속 질문을 입력해 앞선 대화에 맞는 답장이 나오는지 확인한다.
+- 테스트 모델은 Qwen3-4B-Instruct-2507이다. 개발 서버는 같은 PC의 `127.0.0.1:3815`에서 실행한 모델에 테스트 대화만 전달한다. Meta 개발자 앱과 운영용 AI 서비스는 사용자 로컬 확인 뒤 설정한다. [Qwen 테스트 모델](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) · [테스트에 사용한 GGUF 파일](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) · [llama.cpp 실행 도구](https://github.com/ggml-org/llama.cpp)
+- 다시 띄울 때는 `llama-server --model <GGUF 경로> --host 127.0.0.1 --port 3815 --alias mompik-dm-preview --ctx-size 8192 --no-ui --api-key-file <로컬 키 파일>`로 모델을 실행한다. 같은 키를 관리자 웹 개발 서버의 `MOMPICK_DM_PREVIEW_KEY`에 설정하고 `npm run admin`을 실행한다. 키는 공개 환경 변수나 Git에 넣지 않는다.
+
 ## 판매자 웹 (`apps/seller`)
 - 비밀 값: `apps/seller/.env.local` — 관리자 웹과 같은 두 공개 값 (`.env.example` 참고).
 - 내 컴퓨터에서: 맨 위 폴더에서 `npm run seller` → http://localhost:3002

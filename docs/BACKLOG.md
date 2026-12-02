@@ -23,8 +23,8 @@
 - [ ] 🚩👤 Vercel Hobby(무료)는 비상업용 — 수익이 생기기 전에 Pro 로
 
 ## 4. 개발 — 다음 후보
-- [ ] 🤝 관리자 웹에 맘픽 인스타그램 운영 계정 연결. 향후 기능 추가와 콜라보 수락을 지원하는 Meta 통합 로그인을 우선 검토한다. 계정 유형과 Meta 비즈니스 포트폴리오를 확인한다. [Meta 통합 로그인 요건](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/eligibility-and-troubleshooting)
-- [ ] 🤝 **인스타그램 DM 먼저 구현.** AI가 이전 대화 내용을 참고해 답장을 만든다. 자동 발송과 관리자 확인 후 발송 중 첫 버전의 동작을 사용자에게 확인한다. 일반 DM은 상대가 먼저 대화를 시작해야 하며 대부분의 경우 API 답장 가능 시간은 24시간이다. [Meta DM API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api)
+- [ ] 🤝 관리자 웹에 `@mompik_2026` 비즈니스 계정 연결. Meta 개발자 앱과 비즈니스 포트폴리오 설정을 확인하고, 향후 콜라보 수락을 지원하는 Meta 통합 로그인으로 테스트 연결을 검증한다. [Meta 통합 로그인 요건](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/eligibility-and-troubleshooting)
+- [ ] 🤝 **실제 인스타그램 DM 자동 답장.** 사용자가 로컬 테스트 후 운영용 AI 서비스와 답장에 쓸 안내를 정하면, 받은 DM 알림 처리와 자동 발송을 구현한다. 일반 DM은 대부분 상대가 메시지를 보낸 뒤 24시간 이내에 답장할 수 있다. [Meta DM API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api)
   - 먼저 연락할 대상이 협업 크리에이터라면 Meta 크리에이터 마켓플레이스의 브랜드·크리에이터 자격과 페이스북 로그인 연동 조건을 확인한다. 자격을 갖춘 크리에이터에게 파트너십 메시지로 먼저 연락할 수 있다. [Meta 크리에이터 메시지 API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/creator-marketplace-messaging.md)
 - [ ] 🤝 피드·릴스 업로드. 사진 여러 장을 한 피드로 올리는 기능이 필요한지 확인한다. [Meta 게시 API](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 - [ ] 🤝 콜라보 제안 수락. 피드·릴스의 공동 작업자 초대라면 Meta API로 받은 초대를 조회하고 수락할 수 있다. [Meta 콜라보 API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/collaboration)
@@ -54,6 +54,7 @@
 - [ ] 🚩🤝 **DB 리전**: 지금 시드니(ap-southeast-2). 한국 사용자 속도를 위해 서울(ap-northeast-2) 이전 검토
 
 ## 끝난 것
+- [x] 관리자 웹 `/instagram`에서 로컬 AI가 테스트 DM에 자동으로 답장하고 후속 질문의 문맥을 이어가는 화면 추가 (2026-12-02)
 - [x] 신고 등록 권한의 무한 반복 오류 수정: 다른 회원 글 신고 성공·본인 글 신고 차단, 채팅 신고 권한은 별도 내부 확인 함수로 유지 (2026-11-17)
 - [x] 관리자 운영 한 바퀴 시험: 팩트 체크·베스트·글 숨김·신고 확인·살균 예정/완료 → 구매자 웹 반영·작업 기록 5건 확인, 시험 데이터 원복 (2026-11-17)
 - [x] 구매자 웹 상품 상세 주소 직접 접속·새로고침 시 홈으로 이동하던 문제 수정·실제 도메인 확인 (2026-11-17)

@@ -15,6 +15,7 @@ const MENU = [
   { href: "/sellers", label: "입점업체" },
   { href: "/sterilization", label: "살균 신청" },
   { href: "/orders", label: "주문" },
+  ...(process.env.NODE_ENV === "development" ? [{ href: "/instagram", label: "인스타그램 DM" }] : []),
   { href: "/settings", label: "운영 설정" },
   { href: "/logs", label: "작업 기록" },
 ] as const;
