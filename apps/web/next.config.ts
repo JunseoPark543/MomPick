@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // 개발 화면에만 뜨는 Next.js 원형 표시를 숨긴다.
   devIndicators: false,
+  transpilePackages: ["@mompick/shared"],
   turbopack: {
     rules: {
       "*.css": {

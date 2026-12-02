@@ -49,9 +49,14 @@ export default function SettingsPage() {
     reload();
   }
 
-  function parseJson(text: string): Json | undefined {
+  function parseJson(text: string): NonNullable<Json> | undefined {
     try {
-      return JSON.parse(text) as Json;
+      const value = JSON.parse(text) as Json;
+      if (value === null) {
+        setActionError("값을 비워 둘 수 없어요.");
+        return undefined;
+      }
+      return value;
     } catch {
       setActionError("값 형식이 올바르지 않아요. 숫자는 그대로(예: 10), 글자는 따옴표, 목록은 {…} 형식으로 적어 주세요.");
       return undefined;

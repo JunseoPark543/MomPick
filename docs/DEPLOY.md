@@ -82,6 +82,7 @@ npx eas-cli@latest build -p android --profile preview
 ## 대표 페이지 (`apps/web`)
 - 내 컴퓨터에서: 맨 위 폴더에서 `npm run web` → http://localhost:3000
 - 환경 변수: Vercel 에 `NEXT_PUBLIC_APP_WEB_URL=https://app.mompik.com`, `NEXT_PUBLIC_SELLER_SIGNUP_URL=https://seller.mompik.com/signup` 등록 완료. 로컬에서 생략하면 아직 코드 기본값은 옛 EAS 미리보기·입점 준비 중이므로, 현재 주소로 확인하려면 두 값을 설정한다.
+- 입점 안내 방문 집계에는 구매자 웹과 같은 Supabase URL·publishable 키를 사용한다. Vercel `mompik-web` Production의 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`에 등록한다. 구매자 웹과 입점 안내 주소로 실제 방문했을 때 집계된다.
 - **Vercel 배포 완료**: 프로젝트 `mompik-web`, Root Directory `apps/web`, 주소 https://mompik.com. GitHub `main` 자동 배포.
 
 ## 예시 데이터

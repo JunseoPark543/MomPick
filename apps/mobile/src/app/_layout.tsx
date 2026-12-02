@@ -1,15 +1,21 @@
 import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { ProfileProvider, useProfile } from '@/lib/profile';
+import { recordBuyerWebVisit } from '@/lib/webActivity';
 
 // 로그인 상태를 확인할 때까지 시작 화면(스플래시)을 유지한다
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  useEffect(() => {
+    void recordBuyerWebVisit().catch(() => {});
+  }, []);
+
   return (
     <AuthProvider>
       <ProfileProvider>

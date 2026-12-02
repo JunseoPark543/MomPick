@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 
+import PartnerVisitTracker from "@/components/PartnerVisitTracker";
 import { SELLER_SIGNUP_URL } from "@/lib/links";
 import { visual } from "@/lib/photos";
 
@@ -42,6 +43,7 @@ export default function PartnersPage() {
 
   return (
     <div className="mx-auto max-w-[1100px] px-6">
+      <PartnerVisitTracker />
       <section className="pb-16 pt-20 md:pb-24 md:pt-28">
         <h1 className="text-[40px] font-bold leading-[1.25] tracking-[-0.03em] md:text-[64px]">
           아이를 키우는 부모가

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import WebActivity from "@/components/WebActivity";
 import { Card, ErrorText, Loading, PageTitle } from "@/components/ui";
 import { startOfTodayKst } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
@@ -64,6 +65,7 @@ export default function DashboardPage() {
           </Link>
         ))}
       </div>
+      <WebActivity />
     </>
   );
 }

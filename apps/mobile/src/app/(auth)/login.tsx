@@ -8,6 +8,7 @@ import FormScreen from '@/components/FormScreen';
 import { colors, fontSize } from '@/constants/theme';
 import { authErrorMessage } from '@/lib/authErrors';
 import { supabase } from '@/lib/supabase';
+import { recordBuyerWebLogin } from '@/lib/webActivity';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -23,12 +24,14 @@ export default function LoginScreen() {
 
     setLoading(true);
     setErrorMessage('');
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setLoading(false);
 
     // 성공하면 로그인 상태가 바뀌면서 자동으로 홈 화면으로 넘어간다
     if (error) {
       setErrorMessage(authErrorMessage(error));
+    } else if (data.session) {
+      void recordBuyerWebLogin().catch(() => {});
     }
   }
 
