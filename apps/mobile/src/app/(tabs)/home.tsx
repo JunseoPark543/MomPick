@@ -7,6 +7,7 @@ import GradeCard from '@/components/GradeCard';
 import DealTimer from '@/components/market/DealTimer';
 import ProductCard from '@/components/market/ProductCard';
 import TopBar from '@/components/TopBar';
+import { isCommercePreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { PRODUCT_COLUMNS, type Product } from '@/lib/market';
@@ -33,6 +34,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       if (session) levelCheck();
+      if (isCommercePreparing) return;
       supabase
         .from('products')
         .select(PRODUCT_COLUMNS)
@@ -51,6 +53,7 @@ export default function HomeScreen() {
   // 새 중고 매물: 회원은 같은 구, 비회원은 전체에서 판매중인 최신 매물
   useFocusEffect(
     useCallback(() => {
+      if (isCommercePreparing) return;
       let query = supabase.from('used_items').select(USED_COLUMNS).eq('status', 'selling');
       if (sigungu) query = query.eq('neighborhood.sigungu', sigungu);
       query
@@ -96,7 +99,7 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {deals.length > 0 ? (
+        {!isCommercePreparing && deals.length > 0 ? (
           <Section
             title="오늘의 특가"
             right={Number.isFinite(dealEnds) ? <DealTimer endsAt={dealEnds} /> : undefined}
@@ -132,28 +135,30 @@ export default function HomeScreen() {
           </View>
         </Section>
 
-        <Section title="동네 새 중고 매물" onMore={() => router.push('/used')}>
-          {usedItems.length === 0 ? (
-            <View style={styles.box}>
-              <Text style={styles.emptyText}>아직 매물이 없어요. 안 쓰는 육아용품을 올려 보세요!</Text>
-            </View>
-          ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
-              {usedItems.map((item) => (
-                <Pressable
-                  key={item.id}
-                  style={styles.usedCard}
-                  onPress={() => router.push({ pathname: '/used/[id]', params: { id: item.id } })}>
-                  <Image source={{ uri: usedImageUrl(item.image_paths[0]) }} style={styles.usedThumb} />
-                  <Text style={styles.usedTitle} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={styles.usedPrice}>{item.price === 0 ? '나눔' : formatWon(item.price)}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          )}
-        </Section>
+        {!isCommercePreparing ? (
+          <Section title="동네 새 중고 매물" onMore={() => router.push('/used')}>
+            {usedItems.length === 0 ? (
+              <View style={styles.box}>
+                <Text style={styles.emptyText}>아직 매물이 없어요. 안 쓰는 육아용품을 올려 보세요!</Text>
+              </View>
+            ) : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
+                {usedItems.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    style={styles.usedCard}
+                    onPress={() => router.push({ pathname: '/used/[id]', params: { id: item.id } })}>
+                    <Image source={{ uri: usedImageUrl(item.image_paths[0]) }} style={styles.usedThumb} />
+                    <Text style={styles.usedTitle} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={styles.usedPrice}>{item.price === 0 ? '나눔' : formatWon(item.price)}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
+          </Section>
+        ) : null}
       </ScrollView>
     </View>
   );

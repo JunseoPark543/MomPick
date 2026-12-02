@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import AppTextInput from '@/components/AppTextInput';
 import CheckRow from '@/components/CheckRow';
 import FormScreen from '@/components/FormScreen';
 import SegmentedTabs from '@/components/SegmentedTabs';
+import { isCommercePreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import {
@@ -25,6 +26,10 @@ import {
 import { supabase } from '@/lib/supabase';
 
 export default function NewUsedItemScreen() {
+  return isCommercePreparing ? <Redirect href="/used" /> : <NewUsedItemForm />;
+}
+
+function NewUsedItemForm() {
   const { session } = useAuth();
   const [images, setImages] = useState<string[]>([]);
   const [title, setTitle] = useState('');

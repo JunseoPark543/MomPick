@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AppButton from '@/components/AppButton';
 import DealTimer from '@/components/market/DealTimer';
 import { ProductImage } from '@/components/market/ProductCard';
+import { isCommercePreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { formatCountdown, formatNumber, formatWon } from '@/lib/format';
@@ -17,6 +18,10 @@ import { DEFAULT_SETTINGS, fetchSettings, type AppSettings } from '@/lib/setting
 import { supabase } from '@/lib/supabase';
 
 export default function ProductScreen() {
+  return isCommercePreparing ? <Redirect href="/market" /> : <ProductDetail />;
+}
+
+function ProductDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
   const { profile } = useProfile();

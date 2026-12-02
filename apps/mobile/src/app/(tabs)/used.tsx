@@ -3,10 +3,12 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import CommerceComingSoon from '@/components/CommerceComingSoon';
 import RegionPicker from '@/components/RegionPicker';
 import SegmentedTabs from '@/components/SegmentedTabs';
 import TopBar from '@/components/TopBar';
 import UsedRow from '@/components/used/UsedRow';
+import { isCommercePreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useProfile } from '@/lib/profile';
 import { useRequireLogin } from '@/lib/requireLogin';
@@ -15,8 +17,12 @@ import { USED_CATEGORIES, USED_CATEGORY_LABELS, USED_COLUMNS, type UsedCategory,
 
 type CategoryFilter = 'all' | UsedCategory;
 
-// 중고거래 목록: 회원은 같은 구, 비회원은 전체 매물
 export default function UsedScreen() {
+  return isCommercePreparing ? <CommerceComingSoon section="used" /> : <UsedListings />;
+}
+
+// 중고거래 목록: 회원은 같은 구, 비회원은 전체 매물
+function UsedListings() {
   const { profile } = useProfile();
   const requireLogin = useRequireLogin();
   const mySigungu = profile?.neighborhood?.sigungu ?? null;

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import AppTextInput from '@/components/AppTextInput';
 import CouponPicker from '@/components/CouponPicker';
 import FormScreen from '@/components/FormScreen';
 import PriceRows from '@/components/PriceRows';
+import { isCommercePreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import type { UserCoupon } from '@/lib/coupons';
 import { formatNumber } from '@/lib/format';
@@ -19,6 +20,10 @@ import { useLevelCheck } from '@/lib/useLevelCheck';
 
 // 주문하기 (데모: 실제 결제 없이 주문만 저장)
 export default function CheckoutScreen() {
+  return isCommercePreparing ? <Redirect href="/market" /> : <CheckoutForm />;
+}
+
+function CheckoutForm() {
   const { productId, quantity: quantityParam } = useLocalSearchParams<{ productId: string; quantity?: string }>();
   const quantity = Math.max(1, Number(quantityParam) || 1);
   const levelCheck = useLevelCheck();

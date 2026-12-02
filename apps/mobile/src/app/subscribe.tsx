@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import AddressForm, { EMPTY_ADDRESS, isAddressFilled, type Address } from '@/com
 import AppButton from '@/components/AppButton';
 import FormScreen from '@/components/FormScreen';
 import SegmentedTabs from '@/components/SegmentedTabs';
+import { isCommercePreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { formatWon } from '@/lib/format';
 import { PRODUCT_COLUMNS, type Product } from '@/lib/market';
@@ -17,6 +18,10 @@ type Interval = '1' | '2' | '4';
 
 // 정기 구독 신청 (데모: 실제 정기 결제·배송 없음)
 export default function SubscribeScreen() {
+  return isCommercePreparing ? <Redirect href="/market" /> : <SubscriptionForm />;
+}
+
+function SubscriptionForm() {
   const { productId } = useLocalSearchParams<{ productId: string }>();
   const levelCheck = useLevelCheck();
   const [product, setProduct] = useState<Product | null>(null);

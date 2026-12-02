@@ -1,4 +1,4 @@
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
 import SegmentedTabs from '@/components/SegmentedTabs';
+import { isCommercePreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { blockUser } from '@/lib/block';
@@ -32,6 +33,10 @@ import {
 } from '@/lib/used';
 
 export default function UsedItemScreen() {
+  return isCommercePreparing ? <Redirect href="/used" /> : <UsedItemDetail />;
+}
+
+function UsedItemDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
   const requireLogin = useRequireLogin();
