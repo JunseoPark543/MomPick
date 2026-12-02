@@ -1,4 +1,3 @@
-import type { PropsWithChildren } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import TopBar from '@/components/TopBar';
@@ -19,7 +18,7 @@ const copy = {
   },
 };
 
-export default function CommerceComingSoon({ section, children }: PropsWithChildren<{ section: keyof typeof copy }>) {
+export default function CommerceComingSoon({ section }: { section: keyof typeof copy }) {
   const { title, headline, emoji, message } = copy[section];
   const isMarket = section === 'market';
 
@@ -53,7 +52,6 @@ export default function CommerceComingSoon({ section, children }: PropsWithChild
           <Text style={styles.emoji} aria-hidden>{emoji}</Text>
           <Text accessibilityRole="header" style={styles.headline}>{headline}</Text>
           <Text style={styles.message}>{message}</Text>
-          {children}
         </View>
       </ScrollView>
     </View>

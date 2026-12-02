@@ -3,7 +3,6 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import AppButton from '@/components/AppButton';
 import CommerceComingSoon from '@/components/CommerceComingSoon';
 import DealTimer from '@/components/market/DealTimer';
 import ProductCard from '@/components/market/ProductCard';
@@ -15,21 +14,7 @@ import { useRequireLogin } from '@/lib/requireLogin';
 import { supabase } from '@/lib/supabase';
 
 export default function MarketScreen() {
-  const requireLogin = useRequireLogin();
-
-  if (isCommercePreparing) {
-    return (
-      <CommerceComingSoon section="market">
-        <AppButton
-          title="살균 서비스 신청"
-          variant="text"
-          onPress={() => requireLogin(() => router.push('/sterilize/new'))}
-        />
-      </CommerceComingSoon>
-    );
-  }
-
-  return <MarketCatalog />;
+  return isCommercePreparing ? <CommerceComingSoon section="market" /> : <MarketCatalog />;
 }
 
 function MarketCatalog() {

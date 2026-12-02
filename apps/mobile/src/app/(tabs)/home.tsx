@@ -88,16 +88,11 @@ export default function HomeScreen() {
       </TopBar>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.gradeWrap}>
-          {session ? (
-            <GradeCard />
-          ) : (
-            <Pressable style={styles.gradeCard} onPress={() => router.push('/grades')}>
-              <Text style={styles.gradeTitle}>맘픽 시작하기</Text>
-              <Text style={styles.gradeHint}>씨앗 맘부터 숲 맘까지, 등급별 혜택 보기 →</Text>
-            </Pressable>
-          )}
-        </View>
+        {session ? (
+          <View style={styles.gradeWrap}>
+            <GradeCard onPress={null} />
+          </View>
+        ) : null}
 
         {!isCommercePreparing && deals.length > 0 ? (
           <Section
@@ -205,26 +200,6 @@ const styles = StyleSheet.create({
   },
   gradeWrap: {
     marginHorizontal: 16,
-  },
-  gradeCard: {
-    padding: 20,
-    borderRadius: 18,
-    backgroundColor: colors.primary,
-    gap: 4,
-  },
-  gradeSmall: {
-    fontSize: fontSize.caption,
-    color: 'rgba(255,255,255,0.85)',
-  },
-  gradeTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  gradeHint: {
-    fontSize: fontSize.caption,
-    color: 'rgba(255,255,255,0.9)',
-    marginTop: 4,
   },
   section: {
     gap: 12,

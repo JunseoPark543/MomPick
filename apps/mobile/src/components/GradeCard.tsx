@@ -8,8 +8,8 @@ import { conditionsFor, fetchGradeLevels, type GradeLevel } from '@/lib/grades';
 import { useProfile } from '@/lib/profile';
 
 type Props = {
-  // 기본: 등급 안내 화면으로 이동
-  onPress?: () => void;
+  // 기본: 등급 안내로 이동. null이면 등급 정보만 표시한다.
+  onPress?: (() => void) | null;
 };
 
 // 내 등급 + 다음 등급까지 남은 조건
@@ -26,8 +26,8 @@ export default function GradeCard({ onPress = () => router.push('/grades') }: Pr
   const next = levels.find((l) => l.level === level + 1);
   const conditions = next && metrics ? conditionsFor(next.rule, metrics) : null;
 
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.card}>
+  const content = (
+    <>
       <Text style={styles.small}>{profile?.nickname}님은</Text>
       <Text style={styles.title}>
         Lv.{level} {current?.name ?? ''} {current?.emoji ?? ''}
@@ -56,8 +56,16 @@ export default function GradeCard({ onPress = () => router.push('/grades') }: Pr
       ) : (
         <Text style={styles.conditionText}>최고 등급이에요! 숲 맘 특권을 누려 보세요.</Text>
       )}
+    </>
+  );
+
+  return onPress ? (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.card}>
+      {content}
       <Text style={styles.more}>등급별 혜택 보기 ›</Text>
     </Pressable>
+  ) : (
+    <View style={styles.card}>{content}</View>
   );
 }
 
