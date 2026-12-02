@@ -53,7 +53,7 @@ export default function PartnersPage() {
         <p className="mt-6 max-w-[560px] text-[18px] leading-[1.75] text-sub md:text-[20px]">
           이유식, 기저귀, 물티슈, 목욕·수유용품, 장난감까지. 맘픽 판매자 센터에서 신청부터 판매까지 바로 시작할 수 있어요.
         </p>
-        <ApplyLink className="mt-10" />
+        <ApplyLink className="mt-10" primary />
       </section>
 
       {hero.kind === "photo" ? (
@@ -107,12 +107,15 @@ export default function PartnersPage() {
 }
 
 // 판매자 웹이 배포되기 전에는 "준비 중"으로 보인다 (주소는 lib/links.ts)
-function ApplyLink({ className = "" }: { className?: string }) {
+function ApplyLink({ className = "", primary = false }: { className?: string; primary?: boolean }) {
   if (!SELLER_SIGNUP_URL) {
     return <p className={`text-[17px] font-semibold text-muted ${className}`}>판매자 센터 오픈 준비 중이에요</p>;
   }
+  const appearance = primary
+    ? "inline-flex min-h-13 items-center justify-center rounded-full bg-brand px-6 text-[17px] font-bold text-foreground transition-colors hover:bg-brand/85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground"
+    : "inline-block text-[17px] font-semibold text-brand hover:underline";
   return (
-    <a href={SELLER_SIGNUP_URL} className={`inline-block text-[17px] font-semibold text-brand hover:underline ${className}`}>
+    <a href={SELLER_SIGNUP_URL} className={`${appearance} ${className}`}>
       입점 신청하기 ↗
     </a>
   );
