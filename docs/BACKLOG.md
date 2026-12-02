@@ -24,9 +24,11 @@
 
 ## 4. 개발 — 다음 후보
 - [ ] 🤝 관리자 웹에 맘픽 인스타그램 운영 계정 연결. 향후 기능 추가와 콜라보 수락을 지원하는 Meta 통합 로그인을 우선 검토한다. 계정 유형과 Meta 비즈니스 포트폴리오를 확인한다. [Meta 통합 로그인 요건](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/eligibility-and-troubleshooting)
-- [ ] 🤝 피드·릴스 업로드. 첫 구현에 사진 여러 장을 한 피드로 올리는 기능이 필요한지 확인한다. [Meta 게시 API](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
+- [ ] 🤝 **인스타그램 DM 먼저 구현.** AI가 이전 대화 내용을 참고해 답장을 만든다. 자동 발송과 관리자 확인 후 발송 중 첫 버전의 동작을 사용자에게 확인한다. 일반 DM은 상대가 먼저 대화를 시작해야 하며 대부분의 경우 API 답장 가능 시간은 24시간이다. [Meta DM API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api)
+  - 먼저 연락할 대상이 협업 크리에이터라면 Meta 크리에이터 마켓플레이스의 브랜드·크리에이터 자격과 페이스북 로그인 연동 조건을 확인한다. 자격을 갖춘 크리에이터에게 파트너십 메시지로 먼저 연락할 수 있다. [Meta 크리에이터 메시지 API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/creator-marketplace-messaging.md)
+- [ ] 🤝 피드·릴스 업로드. 사진 여러 장을 한 피드로 올리는 기능이 필요한지 확인한다. [Meta 게시 API](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 - [ ] 🤝 콜라보 제안 수락. 피드·릴스의 공동 작업자 초대라면 Meta API로 받은 초대를 조회하고 수락할 수 있다. [Meta 콜라보 API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/collaboration)
-- [ ] 🤝 자동 DM·댓글. 어떤 댓글이나 받은 DM에 반응할지 사용자에게 확인한다. 맘픽 게시물 댓글에 공개 답글을 달거나, 댓글이 달린 뒤 7일 내 비공개 답장을 한 번 보낼 수 있다. [Meta 댓글 API](https://developers.facebook.com/documentation/instagram-platform/comment-moderation) · [Meta 비공개 답장 API](https://developers.facebook.com/documentation/instagram-platform/private-replies)
+- [ ] 🤝 댓글 자동 답글과 비공개 답장. 어떤 댓글에 반응할지 사용자에게 확인한다. 맘픽 게시물 댓글에 공개 답글을 달거나, 댓글이 달린 뒤 7일 내 비공개 답장을 한 번 보낼 수 있다. [Meta 댓글 API](https://developers.facebook.com/documentation/instagram-platform/comment-moderation) · [Meta 비공개 답장 API](https://developers.facebook.com/documentation/instagram-platform/private-replies)
 - [ ] 🤖 판매자: 직원 초대 (대표가 이메일로 담당자 추가 — DB 함수 필요)
 - [ ] 🤖 판매자: 쿠폰 참여 (업체 부담·분담 쿠폰 — DB 규칙 필요)
 - [ ] 🤖 판매자: 상품 사진 자동 축소 (지금은 원본 그대로 5MB 까지)
