@@ -74,7 +74,9 @@
 ### 인스타그램 DM 로컬 테스트
 
 - 개발 서버에서 관리자 계정으로 로그인하고 인스타그램 DM을 연다. 화면 상단에 맘픽이 직접 보낸 공동게시물 제안의 예시가 표시된다. ‘공동게시물 문의로 테스트’를 누른 뒤 ‘어느 계정을 검색하면 돼요?’처럼 후속 질문을 입력해 답장이 앞선 DM을 이어가는지 확인한다. [인스타그램 DM](http://127.0.0.1:3001/instagram)
-- 테스트 모델은 Qwen3-4B-Instruct-2507이다. 개발 서버는 같은 PC의 `127.0.0.1:3815`에서 실행한 모델에 테스트 대화만 전달한다. Meta 개발자 앱과 운영용 AI 서비스는 사용자 로컬 확인 뒤 설정한다. [Qwen 테스트 모델](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) · [테스트에 사용한 GGUF 파일](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) · [llama.cpp 실행 도구](https://github.com/ggml-org/llama.cpp)
+- 같은 화면 아래에서 보조 인스타그램 계정을 입력하고 ‘시험 시작’을 누르면 실제 DM을 시험한다. 맘픽에서 보조 계정에 먼저 제안 DM을 보내고, 시작 후 보조 계정에서 답장한다. 화면을 열어 둔 동안 새 텍스트 DM을 확인해 로컬 AI로 답장한다. Meta 개발 모드에서는 보조 계정의 테스터 등록이 필요할 수 있다.
+- 관리자 웹의 로컬 `.env.local`에서 `META_INSTAGRAM_TEST_ACCESS_TOKEN`과 `MOMPICK_DM_PREVIEW_KEY`를 읽는다. 중복 전송 방지에 필요한 메시지 ID와 시험 상태는 PC 임시 폴더에 보관하며 DM 본문은 저장하지 않는다. 실제 DM 시험은 개발 서버와 Node 24에서만 제공한다.
+- 테스트 모델은 Qwen3-4B-Instruct-2507이다. 개발 서버는 같은 PC의 `127.0.0.1:3815`에서 실행한 모델에 테스트 대화만 전달한다. 운영용 AI 서비스는 사용자 로컬 확인 뒤 정한다. [Qwen 테스트 모델](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) · [테스트에 사용한 GGUF 파일](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) · [llama.cpp 실행 도구](https://github.com/ggml-org/llama.cpp)
 - 다시 띄울 때는 `llama-server --model <GGUF 경로> --host 127.0.0.1 --port 3815 --alias mompik-dm-preview --ctx-size 8192 --no-ui --api-key-file <로컬 키 파일>`로 모델을 실행한다. 같은 키를 관리자 웹 개발 서버의 `MOMPICK_DM_PREVIEW_KEY`에 설정하고 `npm run admin`을 실행한다. 키는 공개 환경 변수나 Git에 넣지 않는다.
 
 ## 판매자 웹 (`apps/seller`)

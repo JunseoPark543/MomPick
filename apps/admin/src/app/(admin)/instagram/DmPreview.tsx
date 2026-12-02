@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Badge, Button, Card, ErrorText, PageTitle } from "@/components/ui";
+import DmLiveTest from "./DmLiveTest";
 import {
   DM_PREVIEW_ACCOUNT,
   DM_PREVIEW_MESSAGE_LIMIT,
@@ -66,7 +67,7 @@ export default function InstagramDmPreview() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageTitle title="인스타그램 DM" description={`${DM_PREVIEW_ACCOUNT} · Meta 연결 준비 중`} right={<Badge tone="brand">로컬 테스트</Badge>} />
+      <PageTitle title="인스타그램 DM" description={DM_PREVIEW_ACCOUNT} right={<Badge tone="brand">로컬 테스트</Badge>} />
 
       <Card className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -119,6 +120,7 @@ export default function InstagramDmPreview() {
           </div>
         </form>
       </Card>
+      <DmLiveTest />
     </div>
   );
 }
