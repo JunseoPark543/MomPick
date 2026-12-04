@@ -71,6 +71,10 @@ async function setStatus(config: Config, messageId: string, from: string, to: st
   const rows = await db(config, `instagram_dm_events?message_id=eq.${encodeURIComponent(messageId)}&status=eq.${from}`, "PATCH", { status: to, updated_at: new Date().toISOString() });
   return Array.isArray(rows) && rows.length === 1;
 }
+async function autoReplyEnabled(config: Config): Promise<boolean> {
+  const rows = await db(config, "instagram_dm_control?id=eq.true&select=enabled", "GET");
+  return Array.isArray(rows) && record(rows[0])?.enabled === true;
+}
 function clipped(text: string): string {
   const encoder = new TextEncoder(); let result = ""; let size = 0;
   for (const character of text) { const bytes = encoder.encode(character).length; if (size + bytes > 1000) break; result += character; size += bytes; }
@@ -79,6 +83,7 @@ function clipped(text: string): string {
 
 async function processEvent(config: Config, event: InstagramIncomingText): Promise<boolean> {
   if (event.timestamp > Date.now() + 60_000 || Date.now() - event.timestamp >= 24 * 60 * 60 * 1000) return true;
+  if (!await autoReplyEnabled(config)) return true;
   const rows = await db(config, "instagram_dm_settings?id=eq.true&select=tone,guidance", "GET");
   const settings = Array.isArray(rows) ? rows[0] : null;
   // An unset configuration must not silently send a default response to customers.
@@ -89,7 +94,7 @@ async function processEvent(config: Config, event: InstagramIncomingText): Promi
   if (claimed !== true) {
     const rows = await db(config, `instagram_dm_events?message_id=eq.${encodeURIComponent(event.messageId)}&select=status`, "GET");
     const status = Array.isArray(rows) ? record(rows[0])?.status : null;
-    return status === "sent" || status === "sending" || status === "unknown";
+    return status === "sent" || status === "sending" || status === "unknown" || status === "cancelled";
   }
   let sending = false;
   try {
@@ -113,6 +118,9 @@ async function processEvent(config: Config, event: InstagramIncomingText): Promi
     if (lastIndex < 0 || latest.slice(0, lastIndex).some((message) => message.from?.id === event.senderId && message.message?.trim())) throw new Error("conversation_changed");
     if (latest.slice(0, lastIndex).some((message) => message.from?.id === config.accountId)) {
       await setStatus(config, event.messageId, "processing", "sent"); return true;
+    }
+    if (!await autoReplyEnabled(config)) {
+      await setStatus(config, event.messageId, "processing", "cancelled"); return true;
     }
     if (!await setStatus(config, event.messageId, "processing", "sending")) return false;
     sending = true;

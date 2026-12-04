@@ -6,14 +6,15 @@ import { supabase } from "@/lib/supabase";
 import { DM_SETTINGS_LIMIT, validDmSettings, type InstagramDmSettings } from "@/lib/instagram-dm-settings";
 
 const local = process.env.NODE_ENV === "development";
-async function settingsRequest(method: "GET" | "PUT", settings?: InstagramDmSettings): Promise<InstagramDmSettings | null> {
+type LoadedSettings = { settings: InstagramDmSettings | null; enabled: boolean };
+async function settingsRequest(method: "GET" | "PUT", settings?: InstagramDmSettings): Promise<LoadedSettings | null> {
   if (local) {
     const response = await fetch("/api/instagram/settings", {
       method, cache: "no-store", ...(settings ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(settings) } : {}),
     });
-    const result = await response.json() as { settings?: InstagramDmSettings | null; error?: string };
+    const result = await response.json() as { settings?: InstagramDmSettings | null; enabled?: boolean; error?: string };
     if (!response.ok) throw new Error(result.error ?? "설정을 처리하지 못했어요.");
-    return result.settings ?? null;
+    return method === "GET" ? { settings: result.settings ?? null, enabled: result.enabled === true } : null;
   }
   const { data: { session } } = await supabase().auth.getSession();
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -31,7 +32,33 @@ async function settingsRequest(method: "GET" | "PUT", settings?: InstagramDmSett
   if (!response.ok) throw new Error("설정을 처리하지 못했어요. 관리자 권한과 연결 상태를 확인해 주세요.");
   if (method === "PUT") return null;
   const rows = await response.json() as InstagramDmSettings[];
-  return rows[0] ?? null;
+  const controlUrl = new URL("/rest/v1/instagram_dm_control", base);
+  controlUrl.searchParams.set("id", "eq.true");
+  controlUrl.searchParams.set("select", "enabled");
+  const control = await fetch(controlUrl, { headers: { apikey: key, Authorization: `Bearer ${session.access_token}` }, cache: "no-store" });
+  if (!control.ok) throw new Error("자동 답장 상태를 불러오지 못했어요.");
+  const controls = await control.json() as { enabled?: unknown }[];
+  if (typeof controls[0]?.enabled !== "boolean") throw new Error("자동 답장 상태를 확인하지 못했어요.");
+  return { settings: rows[0] ?? null, enabled: controls[0].enabled };
+}
+
+async function changeAutoReply(enabled: boolean): Promise<void> {
+  if (local) {
+    const response = await fetch("/api/instagram/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) });
+    const result = await response.json() as { error?: string };
+    if (!response.ok) throw new Error(result.error ?? "자동 답장 상태를 바꾸지 못했어요.");
+    return;
+  }
+  const { data: { session } } = await supabase().auth.getSession();
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!session || !base || !key) throw new Error("관리자 로그인 상태를 확인해 주세요.");
+  const url = new URL("/rest/v1/instagram_dm_control", base);
+  url.searchParams.set("id", "eq.true");
+  const response = await fetch(url, { method: "PATCH", headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify({ enabled }) });
+  if (!response.ok) throw new Error("자동 답장 상태를 바꾸지 못했어요. 관리자 권한과 연결 상태를 확인해 주세요.");
+  const rows = await response.json() as { enabled?: unknown }[];
+  if (rows.length !== 1 || rows[0].enabled !== enabled) throw new Error("자동 답장 상태를 확인하지 못했어요.");
 }
 
 export default function DmSettings() {
@@ -41,11 +68,17 @@ export default function DmSettings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [settingsExist, setSettingsExist] = useState(false);
+  const [storedSettings, setStoredSettings] = useState<InstagramDmSettings | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [toggling, setToggling] = useState(false);
   useEffect(() => {
     let active = true;
-    settingsRequest("GET").then((settings) => {
-      if (!active || !settings) return;
-      setTone(settings.tone); setGuidance(settings.guidance);
+    settingsRequest("GET").then((result) => {
+      if (!active || !result) return;
+      setEnabled(result.enabled); setSettingsExist(!!result.settings); setStoredSettings(result.settings); setLoaded(true);
+      if (result.settings) { setTone(result.settings.tone); setGuidance(result.settings.guidance); }
     }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "설정을 불러오지 못했어요."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -54,23 +87,49 @@ export default function DmSettings() {
     const settings = { tone: tone.trim(), guidance: guidance.trim() };
     if (!validDmSettings(settings)) { setError("말투 또는 안내 내용을 입력해 주세요."); return; }
     setSaving(true); setError(""); setSaved(false);
-    try { await settingsRequest("PUT", settings); setTone(settings.tone); setGuidance(settings.guidance); setSaved(true); }
+    try { await settingsRequest("PUT", settings); setTone(settings.tone); setGuidance(settings.guidance); setSettingsExist(true); setStoredSettings(settings); setSaved(true); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "저장하지 못했어요."); }
     finally { setSaving(false); }
   }
+  async function toggle() {
+    if (!enabled && !settingsExist) { setError("먼저 자동 답장 설정을 저장해 주세요."); return; }
+    if (!enabled && storedSettings && (tone.trim() !== storedSettings.tone || guidance.trim() !== storedSettings.guidance)) {
+      setError("변경한 답장 설정을 먼저 저장해 주세요."); return;
+    }
+    setToggling(true); setError("");
+    try { await changeAutoReply(!enabled); setEnabled(!enabled); }
+    catch {
+      try {
+        const current = await settingsRequest("GET");
+        if (!current) throw new Error("상태를 확인하지 못했어요.");
+        setEnabled(current.enabled);
+        setError("변경 결과를 확인하지 못해 현재 상태를 다시 불러왔어요.");
+      } catch {
+        setLoaded(false);
+        setError("자동 답장 상태를 확인하지 못했어요. 페이지를 새로고침해 주세요.");
+      }
+    }
+    finally { setToggling(false); }
+  }
   return <Card className="mt-5 space-y-4">
     <h2 className="text-lg font-bold">자동 답장 설정</h2>
-    <p className="text-sm text-muted">{local ? "이 컴퓨터의 Gemini 미리보기에만 적용돼요. 운영 설정과는 별도로 저장됩니다." : "저장한 설정은 이후 새 DM의 자동 답장에 바로 적용돼요."}</p>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-background p-4">
+      <div><p className="font-semibold">상시 자동 답장: {!loaded ? error ? "상태 확인 필요" : "상태 확인 중" : enabled ? "켜짐" : "꺼짐"}</p>
+        <p className="mt-1 text-sm text-muted">{local ? "이 스위치는 로컬 확인용이며 보조 계정 시험과 운영 설정은 별개예요." : "운영 연결이 완료된 뒤 켜짐 상태에서만 자동 답장을 보내요."}</p></div>
+      <Button type="button" aria-pressed={enabled} onClick={() => void toggle()} disabled={!loaded || loading || saving || toggling}>{toggling ? "변경 중…" : enabled ? "자동 답장 끄기" : "자동 답장 켜기"}</Button>
+    </div>
+    {!local ? <p className="text-sm text-muted">끄기 전에 이미 전송 중인 답장은 도착할 수 있어요.</p> : null}
+    <p className="text-sm text-muted">{local ? "이 컴퓨터의 Gemini 미리보기와 보조 계정 시험에만 적용돼요. 운영 설정과는 별도로 저장됩니다." : "저장한 설정은 이후 새 DM의 자동 답장에 바로 적용돼요."}</p>
     <label className="block space-y-2 text-sm font-semibold" htmlFor="dm-tone">말투·작성 방식
-      <textarea id="dm-tone" rows={4} value={tone} maxLength={DM_SETTINGS_LIMIT} disabled={loading || saving}
+      <textarea id="dm-tone" rows={4} value={tone} maxLength={DM_SETTINGS_LIMIT} disabled={!loaded || loading || saving || toggling}
         onChange={(event) => { setTone(event.target.value); setSaved(false); }} className="block w-full rounded-xl border border-line bg-white px-3 py-2 font-normal" />
     </label>
     <label className="block space-y-2 text-sm font-semibold" htmlFor="dm-guidance">답장 조건·안내 내용
-      <textarea id="dm-guidance" rows={6} value={guidance} maxLength={DM_SETTINGS_LIMIT} disabled={loading || saving}
+      <textarea id="dm-guidance" rows={6} value={guidance} maxLength={DM_SETTINGS_LIMIT} disabled={!loaded || loading || saving || toggling}
         onChange={(event) => { setGuidance(event.target.value); setSaved(false); }} className="block w-full rounded-xl border border-line bg-white px-3 py-2 font-normal" />
     </label>
     {error ? <ErrorText>{error}</ErrorText> : null}
     {saved ? <p role="status" className="text-sm text-muted">저장했어요.</p> : null}
-    <div className="flex justify-end"><Button type="button" variant="primary" disabled={loading || saving || !validDmSettings({ tone, guidance })} onClick={() => void save()}>{saving ? "저장 중…" : "설정 저장"}</Button></div>
+    <div className="flex justify-end"><Button type="button" variant="primary" disabled={!loaded || loading || saving || toggling || !validDmSettings({ tone, guidance })} onClick={() => void save()}>{saving ? "저장 중…" : "설정 저장"}</Button></div>
   </Card>;
 }

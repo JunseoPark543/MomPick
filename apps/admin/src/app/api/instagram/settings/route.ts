@@ -1,5 +1,5 @@
 import { instagramDmAdminError } from "@/lib/instagram-dm-admin";
-import { readLocalDmSettings, saveLocalDmSettings } from "@/lib/instagram-dm-local-settings";
+import { readLocalAutoReplyEnabled, readLocalDmSettings, saveLocalDmSettings, setLocalAutoReplyEnabled } from "@/lib/instagram-dm-local-settings";
 import { validDmSettings } from "@/lib/instagram-dm-settings";
 
 async function authorize(request: Request): Promise<Response | null> {
@@ -13,7 +13,17 @@ async function authorize(request: Request): Promise<Response | null> {
 export async function GET(request: Request) {
   const denied = await authorize(request);
   if (denied) return denied;
-  return Response.json({ settings: readLocalDmSettings() }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ settings: readLocalDmSettings(), enabled: readLocalAutoReplyEnabled() }, { headers: { "Cache-Control": "no-store" } });
+}
+export async function PATCH(request: Request) {
+  const denied = await authorize(request);
+  if (denied) return denied;
+  if (Number(request.headers.get("content-length")) > 8192) return Response.json({ error: "요청이 너무 길어요." }, { status: 413 });
+  const body = await request.json().catch(() => null) as { enabled?: unknown } | null;
+  if (typeof body?.enabled !== "boolean") return Response.json({ error: "설정 상태를 확인해 주세요." }, { status: 400 });
+  if (body.enabled && !readLocalDmSettings()) return Response.json({ error: "먼저 자동 답장 설정을 저장해 주세요." }, { status: 409 });
+  setLocalAutoReplyEnabled(body.enabled);
+  return Response.json({ enabled: body.enabled }, { headers: { "Cache-Control": "no-store" } });
 }
 export async function PUT(request: Request) {
   const denied = await authorize(request);
