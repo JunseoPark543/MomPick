@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { instagramIncomingTexts } from "@/lib/instagram-webhook-events";
 
 export function GET(request: Request) {
   const expectedToken = process.env.META_INSTAGRAM_WEBHOOK_VERIFY_TOKEN;
@@ -37,8 +38,9 @@ export async function POST(request: Request) {
   const supplied = Buffer.from(signature.slice(7), "hex");
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return new Response(null, { status: 403 });
   try {
-    const event = JSON.parse(payload.toString("utf8")) as { object?: unknown; entry?: unknown };
-    console.info("Instagram webhook 수신 확인:", { object: event.object, entries: Array.isArray(event.entry) ? event.entry.length : 0 });
+    const event: unknown = JSON.parse(payload.toString("utf8"));
+    const count = instagramIncomingTexts(event, process.env.META_INSTAGRAM_ACCOUNT_ID ?? "").length;
+    console.info("Instagram webhook 수신 확인:", { incomingTextCount: count });
   } catch {
     return new Response(null, { status: 400 });
   }
