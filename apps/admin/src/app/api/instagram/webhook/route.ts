@@ -25,9 +25,9 @@ export function GET(request: Request) {
   });
 }
 
-// Local verification only: production delivery and automatic replies are not enabled here.
 export async function POST(request: Request) {
-  if (process.env.NODE_ENV !== "development") return new Response(null, { status: 404 });
+  const development = process.env.NODE_ENV === "development";
+  if (!development && process.env.INSTAGRAM_AUTO_REPLY_ENABLED !== "true") return new Response(null, { status: 404 });
   const secret = process.env.META_APP_SECRET;
   if (!secret) return new Response(null, { status: 503 });
   const signature = request.headers.get("x-hub-signature-256");
@@ -37,6 +37,19 @@ export async function POST(request: Request) {
   const expected = createHmac("sha256", secret).update(payload).digest();
   const supplied = Buffer.from(signature.slice(7), "hex");
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return new Response(null, { status: 403 });
+  if (!development) {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!supabaseUrl) return new Response(null, { status: 503 });
+    try {
+      const result = await fetch(`${supabaseUrl}/functions/v1/instagram-dm`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-hub-signature-256": signature },
+        body: payload, signal: AbortSignal.timeout(55_000), cache: "no-store",
+      });
+      return new Response(null, { status: result.ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+    } catch {
+      return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+  }
   try {
     const event: unknown = JSON.parse(payload.toString("utf8"));
     const count = instagramIncomingTexts(event, process.env.META_INSTAGRAM_ACCOUNT_ID ?? "").length;
