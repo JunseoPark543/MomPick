@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, ErrorText, PageTitle } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
+import DmSettings from "./DmSettings";
 
 type Event = { sender_id: string; status: string; received_at: string };
 const labels: Record<string, string> = {
@@ -40,6 +41,7 @@ export default function DmStatus() {
 
   return <div className="mx-auto max-w-3xl">
     <PageTitle title="인스타그램 DM" description="자동 답장 처리 상태" />
+    <DmSettings />
     <Card className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">확인이 필요한 답장</h2>
