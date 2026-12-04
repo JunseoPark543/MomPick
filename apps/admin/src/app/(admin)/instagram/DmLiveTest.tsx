@@ -117,7 +117,7 @@ export default function DmLiveTest() {
       <div>
         <h2 className="text-lg font-bold">실제 인스타그램 DM 시험</h2>
         <p className="mt-1 text-sm text-muted">맘픽에서 보조 계정으로 먼저 DM을 보내고, 시험 시작 후 보조 계정에서 답장해 주세요.</p>
-        <p className="mt-1 text-sm text-muted">이 화면을 열어 둔 동안 새 텍스트 DM을 약 20초마다 확인합니다.</p>
+        <p className="mt-1 text-sm text-muted">이 화면을 열어 둔 동안 새 텍스트 DM을 약 20초마다 확인하고 “완료!”라고 답장합니다.</p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex-1 space-y-1 text-sm font-semibold">
@@ -143,7 +143,7 @@ export default function DmLiveTest() {
           {replies.map((item, index) => (
             <li key={index} className="rounded-xl bg-background p-4 text-sm">
               {item.received.map((message, messageIndex) => <p key={messageIndex} className="mb-2 whitespace-pre-wrap"><strong>받은 DM</strong> {message}</p>)}
-              <p className="whitespace-pre-wrap"><strong>AI가 보낸 답장</strong> {item.reply}</p>
+              <p className="whitespace-pre-wrap"><strong>자동으로 보낸 답장</strong> {item.reply}</p>
             </li>
           ))}
         </ol>

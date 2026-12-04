@@ -1,6 +1,4 @@
-import { generateInstagramDmReply } from "@/lib/instagram-dm-ai";
 import { findTestConversation, getConversationMessages, limitInstagramMessage, sendInstagramDm } from "@/lib/instagram-dm-meta";
-import type { DmPreviewMessage } from "@/lib/instagram-dm-preview";
 import {
   acquireConversationLock,
   claimMessages,
@@ -16,7 +14,7 @@ type CheckResult =
   | { status: "sent"; received: string[]; reply: string }
   | { status: "retrying" | "attention"; error: string };
 
-export async function checkInstagramDmTest(token: string, aiKey: string): Promise<CheckResult> {
+export async function checkInstagramDmTest(token: string): Promise<CheckResult> {
   let run = getActiveTestRun();
   if (!run) return { status: "stopped" };
 
@@ -62,22 +60,6 @@ export async function checkInstagramDmTest(token: string, aiKey: string): Promis
     }
     if (!claimed.length) return { status: "waiting" };
 
-    const history: DmPreviewMessage[] = [];
-    for (const message of messages) {
-      if (!message.message?.trim()) continue;
-      if (message.from?.id === run.accountId) history.push({ role: "assistant", content: message.message });
-      if (message.from?.id === run.participantId) history.push({ role: "user", content: message.message });
-    }
-    const result = await generateInstagramDmReply(history, aiKey);
-    if ("error" in result) {
-      const failed = setMessageStatus(claimed, "retryable");
-      if (failed) {
-        stopTestRun(run.id);
-        return { status: "attention", error: result.error };
-      }
-      return { status: "retrying", error: result.error };
-    }
-
     if (getActiveTestRun()?.id !== run.id) {
       setMessageStatus(claimed, "pending");
       return { status: "stopped" };
@@ -105,7 +87,7 @@ export async function checkInstagramDmTest(token: string, aiKey: string): Promis
     }
     setMessageStatus(claimed, "sending");
     sending = true;
-    const reply = limitInstagramMessage(result.reply);
+    const reply = limitInstagramMessage("완료!");
     await sendInstagramDm(token, run.accountId, run.participantId, reply);
     setMessageStatus(claimed, "sent");
     return {

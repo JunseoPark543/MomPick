@@ -31,8 +31,8 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as { action?: unknown; username?: unknown; runId?: unknown } | null;
   if (body?.action === "start") {
     const token = process.env.META_INSTAGRAM_TEST_ACCESS_TOKEN;
-    if (!token || !process.env.MOMPICK_DM_PREVIEW_KEY) {
-      return failure("인스타그램 연결과 로컬 AI 설정을 확인해 주세요.", 503);
+    if (!token) {
+      return failure("인스타그램 연결 설정을 확인해 주세요.", 503);
     }
     const username = typeof body.username === "string" ? body.username.trim().replace(/^@/, "").toLowerCase() : "";
     if (!/^[a-z0-9._]{1,30}$/.test(username) || username === "mompik_2026") {
@@ -57,10 +57,9 @@ export async function POST(request: Request) {
   if (body.action !== "check") return failure("테스트 요청을 확인해 주세요.", 400);
 
   const token = process.env.META_INSTAGRAM_TEST_ACCESS_TOKEN;
-  const aiKey = process.env.MOMPICK_DM_PREVIEW_KEY;
-  if (!token || !aiKey) return failure("인스타그램 연결과 로컬 AI 설정을 확인해 주세요.", 503);
+  if (!token) return failure("인스타그램 연결 설정을 확인해 주세요.", 503);
   try {
-    return json(await checkInstagramDmTest(token, aiKey));
+    return json(await checkInstagramDmTest(token));
   } catch {
     return failure("인스타그램 대화를 확인하지 못했어요. 계정 연결과 인터넷 상태를 확인해 주세요.", 502);
   }
