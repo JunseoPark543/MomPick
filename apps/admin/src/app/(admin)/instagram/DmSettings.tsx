@@ -121,7 +121,7 @@ export default function DmSettings() {
     </div>
     {!local ? <p className="text-sm text-muted">끄기 전에 이미 전송 중인 답장은 도착할 수 있어요.</p> : null}
     <p className="text-sm text-muted">{local ? "이 컴퓨터의 Gemini 미리보기와 보조 계정 시험에만 적용돼요. 운영 설정과는 별도로 저장됩니다." : "저장한 설정은 이후 새 DM의 자동 답장에 바로 적용돼요."}</p>
-    <label className="block space-y-2 text-sm font-semibold" htmlFor="dm-model">Gemini ??
+    <label className="block space-y-2 text-sm font-semibold" htmlFor="dm-model">Gemini 모델
       <select id="dm-model" value={model} disabled={!loaded || loading || saving || toggling}
         onChange={(event) => { setModel(event.target.value as DmModel); setSaved(false); }} className="block w-full rounded-xl border border-line bg-white px-3 py-2 font-normal">
         <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
