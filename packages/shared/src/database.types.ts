@@ -454,17 +454,20 @@ export type Database = {
         Row: {
           guidance: string
           id: boolean
+          model: string
           tone: string
         }
         ComputedFields: never
         Insert: {
           guidance?: string
           id?: boolean
+          model?: string
           tone?: string
         }
         Update: {
           guidance?: string
           id?: boolean
+          model?: string
           tone?: string
         }
         Relationships: []
