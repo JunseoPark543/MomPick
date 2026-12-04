@@ -1,5 +1,5 @@
 import { instagramDmAdminError } from "@/lib/instagram-dm-admin";
-import { generateInstagramDmReply } from "@/lib/instagram-dm-ai";
+import { generateGeminiReply } from "@/lib/instagram-gemini";
 import {
   DM_PREVIEW_MESSAGE_LIMIT,
   DM_PREVIEW_OUTREACH,
@@ -23,14 +23,17 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as { messages?: unknown } | null;
   if (!validMessages(body?.messages)) return failure("테스트 DM 내용을 확인해 주세요.", 400);
 
-  const previewKey = process.env.MOMPICK_DM_PREVIEW_KEY;
-  if (!previewKey) return failure("로컬 AI를 실행한 뒤 다시 시도해 주세요.", 503);
+  const previewKey = process.env.GEMINI_API_KEY;
+  const model = process.env.GEMINI_MODEL;
+  if (!previewKey || !model) return failure("Gemini 설정을 확인해 주세요.", 503);
   const messages = body.messages.map(({ role, content }) => ({ role, content }));
 
-  const result = await generateInstagramDmReply([DM_PREVIEW_OUTREACH, ...messages], previewKey);
-  if ("error" in result) return failure(result.error, result.status);
-
-  return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+  try {
+    const reply = await generateGeminiReply([DM_PREVIEW_OUTREACH, ...messages], previewKey, model);
+    return Response.json({ reply }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return failure("Gemini 답장을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.", 502);
+  }
 }
 
 function validMessages(value: unknown): value is DmPreviewMessage[] {
