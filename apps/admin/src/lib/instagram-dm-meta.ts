@@ -97,15 +97,25 @@ export function limitInstagramMessage(text: string): string {
 }
 
 export async function sendInstagramDm(token: string, accountId: string, participantId: string, text: string): Promise<void> {
-  const response = await fetch(`${GRAPH_API}/${encodeURIComponent(accountId)}/messages`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ recipient: { id: participantId }, message: { text } }),
-    redirect: "error",
-    cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!response.ok) throw new Error("인스타그램에서 답장 전송을 완료하지 못했어요.");
+  let response: Response;
+  try {
+    response = await fetch(`${GRAPH_API}/${encodeURIComponent(accountId)}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ recipient: { id: participantId }, message: { text } }),
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (error) {
+    console.error("Instagram DM 전송 요청 실패:", error instanceof Error ? error.name : "UnknownError");
+    throw error;
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { error?: { code?: number; error_subcode?: number } } | null;
+    console.error("Instagram DM 전송 거절:", { status: response.status, code: body?.error?.code, subcode: body?.error?.error_subcode });
+    throw new Error("인스타그램에서 답장 전송을 완료하지 못했어요.");
+  }
   const result = (await response.json()) as { message_id?: string };
   if (!result.message_id) throw new Error("인스타그램의 답장 전송 결과를 확인하지 못했어요.");
 }
