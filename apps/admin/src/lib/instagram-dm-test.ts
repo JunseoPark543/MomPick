@@ -1,7 +1,7 @@
 import { findTestConversation, getConversationMessages, limitInstagramMessage, sendInstagramDm } from "@/lib/instagram-dm-meta";
 import { generateGeminiReply } from "@/lib/instagram-gemini";
 import { readLocalDmSettings } from "@/lib/instagram-dm-local-settings";
-import { formatDmInstructions } from "@/lib/instagram-dm-settings";
+import { formatDmInstructions, hasDmInstructions } from "@/lib/instagram-dm-settings";
 import type { DmPreviewMessage } from "@/lib/instagram-dm-preview";
 import {
   acquireConversationLock,
@@ -71,7 +71,7 @@ export async function checkInstagramDmTest(token: string, geminiKey: string, mod
       if (message.from?.id === run.participantId) history.push({ role: "user", content: message.message });
     }
     const settings = readLocalDmSettings();
-    const reply = limitInstagramMessage(await generateGeminiReply(history, geminiKey, model, settings ? formatDmInstructions(settings) : undefined));
+    const reply = limitInstagramMessage(await generateGeminiReply(history, geminiKey, settings?.model ?? model, settings && hasDmInstructions(settings) ? formatDmInstructions(settings) : undefined));
     if (!reply) throw new Error("empty_reply");
 
     if (getActiveTestRun()?.id !== run.id) {

@@ -1,7 +1,7 @@
 import { instagramDmAdminError } from "@/lib/instagram-dm-admin";
 import { generateGeminiReply } from "@/lib/instagram-gemini";
 import { readLocalDmSettings } from "@/lib/instagram-dm-local-settings";
-import { formatDmInstructions } from "@/lib/instagram-dm-settings";
+import { DEFAULT_DM_MODEL, formatDmInstructions, hasDmInstructions } from "@/lib/instagram-dm-settings";
 import {
   DM_PREVIEW_MESSAGE_LIMIT,
   DM_PREVIEW_OUTREACH,
@@ -26,13 +26,13 @@ export async function POST(request: Request) {
   if (!validMessages(body?.messages)) return failure("테스트 DM 내용을 확인해 주세요.", 400);
 
   const previewKey = process.env.GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL;
+  const model = process.env.GEMINI_MODEL ?? DEFAULT_DM_MODEL;
   if (!previewKey || !model) return failure("Gemini 설정을 확인해 주세요.", 503);
   const messages = body.messages.map(({ role, content }) => ({ role, content }));
 
   try {
     const settings = readLocalDmSettings();
-    const reply = await generateGeminiReply([DM_PREVIEW_OUTREACH, ...messages], previewKey, model, settings ? formatDmInstructions(settings) : undefined);
+    const reply = await generateGeminiReply([DM_PREVIEW_OUTREACH, ...messages], previewKey, settings?.model ?? model, settings && hasDmInstructions(settings) ? formatDmInstructions(settings) : undefined);
     return Response.json({ reply }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return failure("Gemini 답장을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.", 502);

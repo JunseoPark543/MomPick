@@ -1,9 +1,9 @@
 import { instagramIncomingTexts, type InstagramIncomingText } from "../_shared/instagram-webhook-events.ts";
 import { generateGeminiReply, type GeminiMessage } from "../_shared/instagram-gemini.ts";
-import { formatDmInstructions, validDmSettings } from "../_shared/instagram-dm-settings.ts";
+import { formatDmInstructions, hasDmInstructions, validDmSettings } from "../_shared/instagram-dm-settings.ts";
 
 export type Config = {
-  appSecret: string; accountId: string; metaToken: string; geminiKey: string; model: string;
+  appSecret: string; accountId: string; metaToken: string; geminiKey: string;
   supabaseUrl: string; serviceKey: string;
 };
 
@@ -84,10 +84,10 @@ function clipped(text: string): string {
 async function processEvent(config: Config, event: InstagramIncomingText): Promise<boolean> {
   if (event.timestamp > Date.now() + 60_000 || Date.now() - event.timestamp >= 24 * 60 * 60 * 1000) return true;
   if (!await autoReplyEnabled(config)) return true;
-  const rows = await db(config, "instagram_dm_settings?id=eq.true&select=tone,guidance", "GET");
+  const rows = await db(config, "instagram_dm_settings?id=eq.true&select=tone,guidance,model", "GET");
   const settings = Array.isArray(rows) ? rows[0] : null;
   // An unset configuration must not silently send a default response to customers.
-  if (!validDmSettings(settings)) return true;
+  if (!validDmSettings(settings) || !hasDmInstructions(settings)) return true;
   const claimed = await db(config, "rpc/claim_instagram_dm_event", "POST", {
     p_message_id: event.messageId, p_account_id: event.accountId, p_sender_id: event.senderId, p_received_at: new Date(event.timestamp).toISOString(),
   });
@@ -111,7 +111,7 @@ async function processEvent(config: Config, event: InstagramIncomingText): Promi
       return [];
     });
     if (messages.at(-1)?.role !== "user") throw new Error("invalid_conversation");
-    const reply = clipped(await generateGeminiReply(messages, config.geminiKey, config.model, formatDmInstructions(settings)));
+    const reply = clipped(await generateGeminiReply(messages, config.geminiKey, settings.model, formatDmInstructions(settings)));
     if (!reply) throw new Error("empty_reply");
     const latest = await getMessages(config, event);
     const lastIndex = latest.findIndex((message) => message.id === event.messageId);

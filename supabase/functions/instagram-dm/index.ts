@@ -12,7 +12,6 @@ Deno.serve((request) => handleInstagramWebhook(request, {
   accountId: Deno.env.get("META_INSTAGRAM_ACCOUNT_ID") ?? "",
   metaToken: Deno.env.get("META_INSTAGRAM_ACCESS_TOKEN") ?? "",
   geminiKey: Deno.env.get("GEMINI_API_KEY") ?? "",
-  model: Deno.env.get("GEMINI_MODEL") ?? "",
   supabaseUrl: Deno.env.get("SUPABASE_URL") ?? "",
   serviceKey: serviceKey(),
 }));
