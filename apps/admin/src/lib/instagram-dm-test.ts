@@ -1,4 +1,8 @@
 import { findTestConversation, getConversationMessages, limitInstagramMessage, sendInstagramDm } from "@/lib/instagram-dm-meta";
+import { generateGeminiReply } from "@/lib/instagram-gemini";
+import { readLocalDmSettings } from "@/lib/instagram-dm-local-settings";
+import { formatDmInstructions } from "@/lib/instagram-dm-settings";
+import type { DmPreviewMessage } from "@/lib/instagram-dm-preview";
 import {
   acquireConversationLock,
   claimMessages,
@@ -14,7 +18,7 @@ type CheckResult =
   | { status: "sent"; received: string[]; reply: string }
   | { status: "retrying" | "attention"; error: string };
 
-export async function checkInstagramDmTest(token: string): Promise<CheckResult> {
+export async function checkInstagramDmTest(token: string, geminiKey: string, model: string): Promise<CheckResult> {
   let run = getActiveTestRun();
   if (!run) return { status: "stopped" };
 
@@ -60,6 +64,16 @@ export async function checkInstagramDmTest(token: string): Promise<CheckResult> 
     }
     if (!claimed.length) return { status: "waiting" };
 
+    const history: DmPreviewMessage[] = [];
+    for (const message of messages) {
+      if (!message.message?.trim()) continue;
+      if (message.from?.id === run.accountId) history.push({ role: "assistant", content: message.message });
+      if (message.from?.id === run.participantId) history.push({ role: "user", content: message.message });
+    }
+    const settings = readLocalDmSettings();
+    const reply = limitInstagramMessage(await generateGeminiReply(history, geminiKey, model, settings ? formatDmInstructions(settings) : undefined));
+    if (!reply) throw new Error("empty_reply");
+
     if (getActiveTestRun()?.id !== run.id) {
       setMessageStatus(claimed, "pending");
       return { status: "stopped" };
@@ -87,7 +101,6 @@ export async function checkInstagramDmTest(token: string): Promise<CheckResult> 
     }
     setMessageStatus(claimed, "sending");
     sending = true;
-    const reply = limitInstagramMessage("완료!");
     await sendInstagramDm(token, run.accountId, run.participantId, reply);
     setMessageStatus(claimed, "sent");
     return {
@@ -107,6 +120,7 @@ export async function checkInstagramDmTest(token: string): Promise<CheckResult> 
         stopTestRun(run.id);
         return { status: "attention", error: "답장을 만들지 못했어요. 연결 상태를 확인한 뒤 다시 시험해 주세요." };
       }
+      return { status: "retrying", error: "답장을 준비하지 못했어요. 다시 확인할게요." };
     }
     throw error;
   } finally {

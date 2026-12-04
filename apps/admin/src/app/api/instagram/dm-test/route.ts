@@ -34,6 +34,7 @@ export async function POST(request: Request) {
     if (!token) {
       return failure("인스타그램 연결 설정을 확인해 주세요.", 503);
     }
+    if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL) return failure("Gemini 연결 설정을 확인해 주세요.", 503);
     const username = typeof body.username === "string" ? body.username.trim().replace(/^@/, "").toLowerCase() : "";
     if (!/^[a-z0-9._]{1,30}$/.test(username) || username === "mompik_2026") {
       return failure("시험할 보조 인스타그램 계정의 아이디를 입력해 주세요.", 400);
@@ -58,8 +59,11 @@ export async function POST(request: Request) {
 
   const token = process.env.META_INSTAGRAM_TEST_ACCESS_TOKEN;
   if (!token) return failure("인스타그램 연결 설정을 확인해 주세요.", 503);
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const model = process.env.GEMINI_MODEL;
+  if (!geminiKey || !model) return failure("Gemini 연결 설정을 확인해 주세요.", 503);
   try {
-    return json(await checkInstagramDmTest(token));
+    return json(await checkInstagramDmTest(token, geminiKey, model));
   } catch {
     return failure("인스타그램 대화를 확인하지 못했어요. 계정 연결과 인터넷 상태를 확인해 주세요.", 502);
   }
