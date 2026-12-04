@@ -76,7 +76,7 @@
 - 개발 서버에서 관리자 계정으로 로그인하고 인스타그램 DM을 연다. 화면 상단에 맘픽이 직접 보낸 공동게시물 제안의 예시가 표시된다. ‘공동게시물 문의로 테스트’를 누른 뒤 ‘어느 계정을 검색하면 돼요?’처럼 후속 질문을 입력해 답장이 앞선 DM을 이어가는지 확인한다. [인스타그램 DM](http://127.0.0.1:3001/instagram)
 - 같은 화면 아래에서 보조 인스타그램 계정을 입력하고 ‘시험 시작’을 누르면 실제 DM을 시험한다. 맘픽에서 보조 계정에 먼저 제안 DM을 보내고, 시작 후 보조 계정에서 답장한다. 화면을 열어 둔 동안 새 텍스트 DM을 확인해 로컬 AI로 답장한다. Meta 개발 모드에서는 보조 계정의 테스터 등록이 필요할 수 있다.
 - 관리자 웹의 로컬 `.env.local`에서 `META_INSTAGRAM_TEST_ACCESS_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL`을 읽는다. 보조 계정의 텍스트 대화로 Gemini 답장을 생성하며, 로컬에서 저장된 답장 설정이 있으면 적용하고 없으면 미리보기의 임시 안내를 사용한다. 대화 텍스트는 Gemini에 전달된다.
-- 중복 전송 방지에 필요한 메시지 ID와 시험 상태는 PC 임시 폴더에 보관하며 DM 본문은 저장하지 않는다. 실제 DM 시험은 개발 서버와 Node 24에서만 제공한다. 2026-12-04 보조 인스타그램 계정에서 실제 고정 답장 `완료!`를 받은 것을 사용자가 확인했다.
+- 중복 전송 방지에 필요한 메시지 ID와 시험 상태는 PC 임시 폴더에 보관하며 DM 본문은 저장하지 않는다. 실제 DM 시험은 개발 서버와 Node 24에서만 제공한다. 보조 인스타그램 계정에서 고정 답장과 Gemini가 생성한 실제 답장을 각각 받은 것을 사용자가 확인했다.
 
 ### 인스타그램 DM 상시 답장 준비 (미배포)
 - 관리자 웹 `/api/instagram/webhook`은 운영에서 `INSTAGRAM_AUTO_REPLY_ENABLED=true`일 때 서명을 확인하고 Supabase Edge Function `instagram-dm`에 요청을 전달한다. 기본값은 꺼짐이다. 관리자 웹 서버에도 `META_APP_SECRET`, `META_INSTAGRAM_WEBHOOK_VERIFY_TOKEN`과 기존 `NEXT_PUBLIC_SUPABASE_URL`이 필요하다. 콜백 주소 후보는 `https://admin.mompik.com/api/instagram/webhook`이다.
