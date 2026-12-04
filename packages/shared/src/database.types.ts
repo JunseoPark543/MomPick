@@ -403,6 +403,72 @@ export type Database = {
         }
         Relationships: []
       }
+      instagram_dm_control: {
+        Row: {
+          enabled: boolean
+          id: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id?: boolean
+        }
+        Update: {
+          enabled?: boolean
+          id?: boolean
+        }
+        Relationships: []
+      }
+      instagram_dm_events: {
+        Row: {
+          created_at: string
+          instagram_account_id: string
+          message_id: string
+          received_at: string
+          sender_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          instagram_account_id: string
+          message_id: string
+          received_at: string
+          sender_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          instagram_account_id?: string
+          message_id?: string
+          received_at?: string
+          sender_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      instagram_dm_settings: {
+        Row: {
+          guidance: string
+          id: boolean
+          tone: string
+        }
+        ComputedFields: never
+        Insert: {
+          guidance?: string
+          id?: boolean
+          tone?: string
+        }
+        Update: {
+          guidance?: string
+          id?: boolean
+          tone?: string
+        }
+        Relationships: []
+      }
       neighborhoods: {
         Row: {
           code: string
@@ -1358,6 +1424,15 @@ export type Database = {
       can_report_chat_room: { Args: { p_room: string }; Returns: boolean }
       cancel_sterilization: { Args: { p_id: string }; Returns: undefined }
       cancel_subscription: { Args: { p_id: string }; Returns: undefined }
+      claim_instagram_dm_event: {
+        Args: {
+          p_account_id: string
+          p_message_id: string
+          p_received_at: string
+          p_sender_id: string
+        }
+        Returns: boolean
+      }
       complete_used_trade: {
         Args: { p_coupon_id?: string; p_method: string; p_room_id: string }
         Returns: number

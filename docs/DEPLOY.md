@@ -78,10 +78,10 @@
 - 관리자 웹의 로컬 `.env.local`에서 `META_INSTAGRAM_TEST_ACCESS_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL`을 읽는다. 보조 계정의 텍스트 대화로 Gemini 답장을 생성하며, 로컬에서 저장된 답장 설정이 있으면 적용하고 없으면 미리보기의 임시 안내를 사용한다. 대화 텍스트는 Gemini에 전달된다.
 - 중복 전송 방지에 필요한 메시지 ID와 시험 상태는 PC 임시 폴더에 보관하며 DM 본문은 저장하지 않는다. 실제 DM 시험은 개발 서버와 Node 24에서만 제공한다. 보조 인스타그램 계정에서 고정 답장과 Gemini가 생성한 실제 답장을 각각 받은 것을 사용자가 확인했다.
 
-### 인스타그램 DM 상시 답장 준비 (미배포)
+### 인스타그램 DM 상시 답장 배포 진행 중
 - 관리자 웹 `/api/instagram/webhook`은 운영에서 `INSTAGRAM_AUTO_REPLY_ENABLED=true`일 때 서명을 확인하고 Supabase Edge Function `instagram-dm`에 요청을 전달한다. 기본값은 꺼짐이다. 관리자 웹 서버에도 `META_APP_SECRET`, `META_INSTAGRAM_WEBHOOK_VERIFY_TOKEN`과 기존 `NEXT_PUBLIC_SUPABASE_URL`이 필요하다. 콜백 주소 후보는 `https://admin.mompik.com/api/instagram/webhook`이다.
 - Edge Function에는 `META_APP_SECRET`, `META_INSTAGRAM_ACCOUNT_ID`, `META_INSTAGRAM_ACCESS_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL`이 필요하다. 답장 말투와 조건은 관리자 웹에서 직접 저장하며 저장한 설정이 다음 메시지부터 적용된다. 상시 자동 답장은 관리자 스위치가 켜져 있고 설정이 있을 때에만 동작한다. 스위치는 기본적으로 꺼져 있다. Supabase의 서비스 키는 Edge Function이 제공받는 서버 전용 환경 변수를 사용하며 브라우저나 관리자 웹에 넣지 않는다.
-- 적용 전 `20261204092234_instagram_dm_events.sql`, `20261204094136_instagram_dm_settings.sql`, `20261204095432_instagram_dm_control.sql`을 운영 DB에 적용하고 Edge Function 및 관리자 웹을 배포해야 한다. 배포와 DB 변경 전에 사용자에게 알리고, 사용자의 검토 후 진행한다. 이후 Meta 앱 게시, 메시지 웹훅 구독과 운영 환경의 실제 테스트를 확인한다. Meta 심사 필요 여부는 앱의 권한 화면에서 확인한다.
+- 2026-12-04 사용자 요청으로 `20261204092234_instagram_dm_events.sql`, `20261204094136_instagram_dm_settings.sql`, `20261204095432_instagram_dm_control.sql`을 운영 DB에 적용하고 Edge Function을 배포했다. 기본 스위치는 꺼져 있다. 관리자 웹 배포, Vercel 및 Edge Function의 비밀 설정, Meta 앱 게시, 메시지 웹훅 구독과 운영 환경의 실제 테스트는 남았다. 비밀을 운영 서버에 자동 등록하는 작업은 자동 승인 검토에서 정책상 차단됐다. Meta 심사 필요 여부는 앱의 권한 화면에서 확인한다.
 - 기존 공개 개인정보처리방침 `https://app.mompik.com/legal/privacy`는 인스타그램 DM과 Gemini 처리 내용을 아직 반영하지 않는다. 실제 운영 전에 내용을 확인·보완한다.
 - DB에는 메시지 ID·계정 ID·상태만 저장한다. 중복 이벤트는 차단하며 전송 결과가 불확실한 경우 `unknown`으로 표시하고 자동 재전송하지 않는다. 관리자는 인스타그램 DM 상태 화면에서 처리 중·실패·불확실 건을 확인할 수 있고, RLS가 일반 회원의 조회를 막는다.
 
