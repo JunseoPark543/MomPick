@@ -116,10 +116,10 @@ export default function DmSettings() {
     <h2 className="text-lg font-bold">자동 답장 설정</h2>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-background p-4">
       <div><p className="font-semibold">상시 자동 답장: {!loaded ? error ? "상태 확인 필요" : "상태 확인 중" : enabled ? "켜짐" : "꺼짐"}</p>
-        <p className="mt-1 text-sm text-muted">{local ? "이 스위치는 로컬 확인용이며 보조 계정 시험과 운영 설정은 별개예요." : "운영 연결이 완료된 뒤 켜짐 상태에서만 자동 답장을 보내요."}</p></div>
+        <p className="mt-1 text-sm text-muted">{local ? "이 스위치는 로컬 확인용이며 보조 계정 시험과 운영 설정은 별개예요." : "켜져 있을 때 하루 다섯 번 답장해요. 꺼진 동안 받은 DM도 다시 켜면 다음 시간에 처리해요."}</p></div>
       <Button type="button" aria-pressed={enabled} onClick={() => void toggle()} disabled={!loaded || loading || saving || toggling}>{toggling ? "변경 중…" : enabled ? "자동 답장 끄기" : "자동 답장 켜기"}</Button>
     </div>
-    {!local ? <p className="text-sm text-muted">끄기 전에 이미 전송 중인 답장은 도착할 수 있어요.</p> : null}
+    {!local ? <p className="text-sm text-muted">끄기 전에 이미 전송 중인 답장은 도착할 수 있어요. 24시간이 지난 DM은 자동 답장하지 않아요.</p> : null}
     <p className="text-sm text-muted">{local ? "이 컴퓨터의 Gemini 미리보기와 보조 계정 시험에만 적용돼요. 운영 설정과는 별도로 저장됩니다." : "저장한 설정은 이후 새 DM의 자동 답장에 바로 적용돼요."}</p>
     <label className="block space-y-2 text-sm font-semibold" htmlFor="dm-model">Gemini 모델
       <select id="dm-model" value={model} disabled={!loaded || loading || saving || toggling}
