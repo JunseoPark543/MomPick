@@ -11,6 +11,15 @@ export default function RootHtml({ children }: PropsWithChildren) {
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
         <ScrollViewStyleReset />
+        <style>{`
+          /* 브라우저 주소창이 열리고 닫혀도 실제 보이는 높이에 맞춘다. */
+          #root {
+            box-sizing: border-box;
+            height: 100dvh;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            background-color: #fff;
+          }
+        `}</style>
         {headNodes}
       </head>
       <body {...bodyAttributes}>

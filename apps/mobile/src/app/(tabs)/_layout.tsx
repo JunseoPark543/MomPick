@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import type { ColorValue } from 'react-native';
+import { Platform, type ColorValue } from 'react-native';
 
 import { colors, fontSize } from '@/constants/theme';
 
@@ -19,8 +19,17 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: { fontSize: fontSize.tabLabel, fontWeight: '600' },
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarLabelStyle: {
+          fontSize: fontSize.tabLabel,
+          fontWeight: '600',
+          ...(Platform.OS === 'web' ? { lineHeight: 18 } : {}),
+        },
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          // 웹 기본 높이(49px)에서는 큰 메뉴 글자가 잘릴 수 있다.
+          ...(Platform.OS === 'web' ? { height: 60 } : {}),
+        },
         // 각 탭 화면이 위쪽 제목줄(TopBar)을 직접 그린다
         headerShown: false,
       }}>
