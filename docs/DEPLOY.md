@@ -49,6 +49,13 @@
 - 구매자 웹은 중고 탭을 기본 공개한다. 보관함과 AI 추천에는 ‘화면 예시’를 표시한다. 중고 탭을 다시 ‘준비 중’으로 돌릴 때는 `EXPO_PUBLIC_USED_DESIGN_PREVIEW=0`으로 빌드해 배포한다.
 - Vercel 배포 주소는 [app.mompik.com](https://app.mompik.com)이다. [옛 EAS Hosting 미리보기](https://mompick--mwb6k3uwi0.expo.app)는 2026-11-16에 생성했다.
 
+### 중고 사진으로 판매글 초안 작성
+
+- 구매자 웹은 기본적으로 사진 미리보기를 제공한다. 분석을 사용하려면 해당 환경의 DB에 `20261207085612_used_photo_analysis_quota.sql`을 적용하고 Supabase Edge Function `analyze-used-photo`를 배포한 뒤, 구매자 웹을 `EXPO_PUBLIC_USED_PHOTO_AI_ENABLED=1`로 빌드한다.
+- 함수의 서버 설정은 `USED_PHOTO_AI_ENABLED=true`, `GEMINI_API_KEY`, 선택 사항인 `USED_PHOTO_AI_MODEL`(기본 `gemini-3.5-flash-lite`)이다. 로컬에서는 Supabase CLI로 같은 함수를 실행하고 구매자 웹을 로컬 Supabase에 연결한다. Gemini 키는 서버에만 둔다.
+- 로그인한 회원이 분석을 눌렀을 때만 축소한 JPEG를 보낸다. 한국 시간 기준 회원당 일일 호출 한도는 `app_settings.used_photo_analysis_daily_limit`(기본 5회)에서 읽는다. 각 회원은 본인 요청만 차감할 수 있고 사용 횟수 표에는 직접 접근할 수 없다. 공급자 호출이 실패해도 이미 차감한 요청은 횟수에 포함된다.
+- 판매자는 제안된 이름·카테고리를 수정한 뒤 기존 판매 양식에서 상태와 가격을 정하고 제출한다. 두 화면은 브라우저 메모리를 통해 사진과 초안을 주고받는다. 새로고침하면 일반 판매 등록 양식이 열린다.
+
 ## 과거 안드로이드 테스트 빌드 기록
 
 - 첫 테스트 빌드는 2026-11-13에 생성했다 (versionCode 1, 모노레포 이동 전 코드 기준). 서명 키는 Expo 서버에 있다.

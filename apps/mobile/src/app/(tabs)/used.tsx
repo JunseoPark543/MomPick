@@ -11,10 +11,12 @@ import UsedPhotoRegistration from '@/components/used/UsedPhotoRegistration';
 import { UsedSections } from '@/components/used/UsedSections';
 import { isUsedDesignPreview, isUsedPreparing } from '@/constants/launch';
 import { colors } from '@/constants/theme';
+import { useAuth } from '@/lib/auth';
 import { useProfile } from '@/lib/profile';
 import { useRequireLogin } from '@/lib/requireLogin';
 import { supabase } from '@/lib/supabase';
 import { USED_COLUMNS, type UsedCategory, type UsedItem } from '@/lib/used';
+import { prepareUsedListingDraft, type UsedListingDraft } from '@/lib/usedListingDraft';
 
 const tabs = [
   { id: 'market', label: '중고마켓' },
@@ -32,6 +34,7 @@ function UsedHub() {
   const params = useLocalSearchParams<{ section?: string; view?: string }>();
   const section = tabs.find(tab => tab.id === params.section)?.id ?? 'market';
   const photoOpen = params.view === 'photo';
+  const { session } = useAuth();
   const requireLogin = useRequireLogin();
   const [searchOpen, setSearchOpen] = useState(false);
   const [draft, setDraft] = useState('');
@@ -64,6 +67,13 @@ function UsedHub() {
   const openPhoto = () => router.setParams({ view: 'photo' });
   const openManual = () => { void requireLogin(() => router.push('/used/new')); };
   const openChats = () => { void requireLogin(() => router.push('/chats')); };
+  function openListingDraft(confirmed: UsedListingDraft) {
+    void requireLogin(() => {
+      if (!session) return;
+      const token = prepareUsedListingDraft(session.user.id, confirmed);
+      router.push({ pathname: '/used/new', params: { draft: token } });
+    });
+  }
 
   return (
     <View style={styles.page}>
@@ -106,7 +116,7 @@ function UsedHub() {
           </View>
         )}
         {photoOpen ? (
-          <UsedPhotoRegistration onBack={() => router.setParams({ view: undefined })} onManual={openManual} />
+          <UsedPhotoRegistration onBack={() => router.setParams({ view: undefined })} onManual={openManual} onDraft={openListingDraft} />
         ) : section === 'market' ? (
           <MarketFeed search={search} onPhoto={openPhoto} onManual={openManual} />
         ) : (

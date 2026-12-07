@@ -1494,6 +1494,10 @@ export type Database = {
         }
         Returns: string
       }
+      reserve_used_photo_analysis: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       setting_int: {
         Args: { fallback: number; setting_key: string }
         Returns: number

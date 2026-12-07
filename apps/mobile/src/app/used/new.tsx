@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
@@ -24,25 +24,47 @@ import {
   type UsedCondition,
 } from '@/lib/used';
 import { supabase } from '@/lib/supabase';
+import { clearUsedListingDraft, readUsedListingDraft, type UsedListingDraft } from '@/lib/usedListingDraft';
 
 export default function NewUsedItemScreen() {
-  return isUsedPreparing ? <Redirect href="/used" /> : <NewUsedItemForm />;
+  const { session } = useAuth();
+  const params = useLocalSearchParams<{ draft?: string }>();
+  const token = typeof params.draft === 'string' ? params.draft : undefined;
+  if (isUsedPreparing) return <Redirect href="/used" />;
+  return (
+    <NewUsedItemForm key={`${session?.user.id ?? ''}/${token ?? ''}`} token={token}
+      initialDraft={readUsedListingDraft(session?.user.id, token)} />
+  );
 }
 
-function NewUsedItemForm() {
+function draftDescription(draft: UsedListingDraft) {
+  return [
+    `${draft.title} 판매합니다.`,
+    draft.brand && `브랜드: ${draft.brand}`,
+    draft.model && `모델명: ${draft.model}`,
+  ].filter(Boolean).join('\n');
+}
+
+function NewUsedItemForm({ token, initialDraft }: { token?: string; initialDraft: UsedListingDraft | null }) {
   const { session } = useAuth();
-  const [images, setImages] = useState<string[]>([]);
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<UsedCategory>('stroller');
+  const [images, setImages] = useState<string[]>(() => initialDraft ? [initialDraft.photoUri] : []);
+  const [title, setTitle] = useState(initialDraft?.title ?? '');
+  const [category, setCategory] = useState<UsedCategory>(initialDraft?.category ?? 'stroller');
   const [isFree, setIsFree] = useState(false);
   const [price, setPrice] = useState('');
-  const [condition, setCondition] = useState<UsedCondition>('good');
+  const [condition, setCondition] = useState<UsedCondition | ''>(initialDraft ? '' : 'good');
   const [size, setSize] = useState('');
   const [usagePeriod, setUsagePeriod] = useState('');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(() => initialDraft ? draftDescription(initialDraft) : '');
   const [safePay, setSafePay] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [missingDraft] = useState(Boolean(token && !initialDraft));
+
+  // 화면이 마운트된 뒤 소비하므로 React가 첫 렌더를 반복해도 입력값이 유지된다.
+  useEffect(() => {
+    if (initialDraft && token) clearUsedListingDraft(token);
+  }, [initialDraft, token]);
 
   async function pickImages() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -61,6 +83,7 @@ function NewUsedItemForm() {
     if (images.length === 0) return setErrorMessage('사진을 1장 이상 올려 주세요.');
     if (!title.trim()) return setErrorMessage('제목을 입력해 주세요.');
     if (!isFree && !priceNumber) return setErrorMessage('가격을 입력하거나 나눔을 선택해 주세요.');
+    if (!condition) return setErrorMessage('상품 상태를 선택해 주세요.');
     if (!session) return;
 
     setSaving(true);
@@ -97,6 +120,7 @@ function NewUsedItemForm() {
 
   return (
     <FormScreen>
+      {missingDraft && <Text style={styles.hint}>초안을 불러올 수 없어요. 아래에서 판매글을 직접 작성해 주세요.</Text>}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photos}>
         {images.length < MAX_IMAGES ? (
           <Pressable accessibilityRole="button" onPress={pickImages} style={styles.addPhoto}>
@@ -152,7 +176,7 @@ function NewUsedItemForm() {
       <View style={styles.section}>
         <Text style={styles.label}>상태</Text>
         <View style={styles.bleed}>
-          <SegmentedTabs<UsedCondition>
+          <SegmentedTabs<UsedCondition | ''>
             value={condition}
             onChange={setCondition}
             options={CONDITIONS.map((c) => ({ value: c, label: CONDITION_LABELS[c] }))}

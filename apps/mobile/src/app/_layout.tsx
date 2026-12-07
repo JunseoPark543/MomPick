@@ -6,6 +6,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { ProfileProvider, useProfile } from '@/lib/profile';
+import { clearUsedListingDraft } from '@/lib/usedListingDraft';
 import { recordBuyerWebVisit } from '@/lib/webActivity';
 
 // 로그인 상태를 확인할 때까지 시작 화면(스플래시)을 유지한다
@@ -29,6 +30,7 @@ export default function RootLayout() {
 function RootNavigator() {
   const { session, isLoading: authLoading } = useAuth();
   const { isOnboarded, isLoading: profileLoading } = useProfile();
+  useEffect(() => () => clearUsedListingDraft(), [session?.user.id]);
 
   // 웹에서 상세 주소를 직접 열면 로그인 정보와 프로필이 서로 다른 시점에 복원된다.
   // 그 사이에는 온보딩 여부를 아직 알 수 없으므로 Stack.Protected가 현재 상세 화면을
