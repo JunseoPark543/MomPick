@@ -46,6 +46,7 @@
 ## 구매자 웹 (`apps/mobile`)
 
 - 로컬에서 `npx expo export --platform web`으로 빌드하고 `npx expo serve`로 확인한다.
+- 구매자 웹은 중고 탭을 기본 공개한다. 보관함과 AI 추천에는 ‘화면 예시’를 표시한다. 중고 탭을 다시 ‘준비 중’으로 돌릴 때는 `EXPO_PUBLIC_USED_DESIGN_PREVIEW=0`으로 빌드해 배포한다.
 - Vercel 배포 주소는 [app.mompik.com](https://app.mompik.com)이다. [옛 EAS Hosting 미리보기](https://mompick--mwb6k3uwi0.expo.app)는 2026-11-16에 생성했다.
 
 ## 과거 안드로이드 테스트 빌드 기록
