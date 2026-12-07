@@ -2,13 +2,16 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { isUsedPhotoAnalysisEnabled } from '@/constants/launch';
 import { colors } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { createOwnedItem, newOwnedItemId } from '@/lib/ownedItems';
 import { useRequireLogin } from '@/lib/requireLogin';
+import { supabase } from '@/lib/supabase';
 import { USED_CATEGORIES, USED_CATEGORY_LABELS } from '@/lib/used';
+import { trackRegistrationTime, trackUsedEvent } from '@/lib/usedEvents';
 import type { UsedListingDraft } from '@/lib/usedListingDraft';
 import { analyzeProductPhoto, prepareProductPhoto, type ProductFields } from '@/lib/usedPhotoAnalysis';
 
@@ -20,23 +23,27 @@ const textFields = [
 ] as const;
 const emptyFields: ProductFields = { title: '', brand: '', model: '', category: null };
 
-type Props = { onBack: () => void; onManual: () => void; onDraft: (draft: UsedListingDraft) => void };
+type Props = { onBack: () => void; onManual: () => void; onDraft: (draft: UsedListingDraft) => void; onSaveOwned?: (id: string) => void };
 
 export default function UsedPhotoRegistration(props: Props) {
   const { session } = useAuth();
   return <PhotoForm key={session?.user.id ?? 'guest'} {...props} />;
 }
 
-function PhotoForm({ onBack, onManual, onDraft }: Props) {
+function PhotoForm({ onBack, onManual, onDraft, onSaveOwned }: Props) {
   const requireLogin = useRequireLogin();
   const [photo, setPhoto] = useState<string | null>(null);
   const [jpeg, setJpeg] = useState('');
   const [review, setReview] = useState<ProductFields | null>(null);
-  const [busy, setBusy] = useState<'analyze' | 'manual' | null>(null);
+  const [busy, setBusy] = useState<'analyze' | 'manual' | 'save' | 'listing' | null>(null);
   const [error, setError] = useState('');
   const pending = useRef<AbortController | null>(null);
   const pickerVersion = useRef(0);
-  const stage = review ? 2 : busy === 'analyze' ? 1 : 0;
+  const saveId = useRef<string | null>(null);
+  const originalAnalysis = useRef<ProductFields | null>(null);
+  const editsRecorded = useRef(false);
+  const [startedAt] = useState(Date.now);
+  const stage = review ? (onSaveOwned && !isUsedPhotoAnalysisEnabled ? 1 : 2) : busy === 'analyze' ? 1 : 0;
 
   useEffect(() => () => {
     if (photo?.startsWith('blob:')) URL.revokeObjectURL(photo);
@@ -55,6 +62,9 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
 
   function choosePhoto(uri: string | null) {
     stopRequest();
+    saveId.current = null;
+    originalAnalysis.current = null;
+    editsRecorded.current = false;
     setPhoto(uri);
     setJpeg('');
     setReview(null);
@@ -67,7 +77,7 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
       if (result.canceled) return;
       const asset = result.assets[0];
-      const tooLarge = isUsedPhotoAnalysisEnabled && (asset.fileSize ?? asset.file?.size ?? 0) > 24 * 1024 * 1024;
+      const tooLarge = (isUsedPhotoAnalysisEnabled || onSaveOwned) && (asset.fileSize ?? asset.file?.size ?? 0) > 24 * 1024 * 1024;
       if (pickerVersion.current !== version || tooLarge) {
         if (asset.uri.startsWith('blob:')) URL.revokeObjectURL(asset.uri);
         if (pickerVersion.current === version) setError('24MB 이하의 제품 사진을 골라 주세요.');
@@ -97,7 +107,11 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
         setJpeg(base64);
       }
       const fields = mode === 'analyze' ? await analyzeProductPhoto(base64, controller.signal) : emptyFields;
-      if (!controller.signal.aborted) setReview(fields);
+      if (!controller.signal.aborted) {
+        originalAnalysis.current = mode === 'analyze' ? fields : null;
+        editsRecorded.current = false;
+        setReview(fields);
+      }
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : '사진을 확인한 뒤 다시 시도해 주세요.');
     } finally {
@@ -108,14 +122,51 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
     }
   }
 
-  function continueToListing() {
+  async function finishReview(destination: 'owned' | 'listing') {
+    if (pending.current) return;
     const title = review?.title.trim();
     if (!title || !review?.category || !jpeg) {
       setError('상품명과 카테고리를 확인해 주세요.');
       return;
     }
     setError('');
-    onDraft({ title, category: review.category, brand: review.brand.trim(), model: review.model.trim(), photoUri: 'data:image/jpeg;base64,' + jpeg });
+    const initial = originalAnalysis.current;
+    if (initial && !editsRecorded.current && (['title', 'category', 'brand', 'model', 'appearance'] as const)
+      .some(key => (review[key] ?? '').trim() !== (initial[key] ?? '').trim())) {
+      editsRecorded.current = true;
+      void trackUsedEvent('ai_result_edited');
+    }
+    const draft = { title, category: review.category, brand: review.brand.trim(), model: review.model.trim(),
+      startedAt, appearance: review.appearance?.trim(), photoUri: 'data:image/jpeg;base64,' + jpeg };
+    if (destination === 'listing') {
+      pending.current = new AbortController();
+      setBusy('listing');
+      try {
+        onDraft(draft);
+      } catch {
+        stopRequest();
+        setError('판매 초안을 열 수 없어요. 다시 시도해 주세요.');
+      }
+      return;
+    }
+    if (!onSaveOwned) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy('save');
+    try {
+      saveId.current ??= newOwnedItemId();
+      const id = await createOwnedItem({ title, brand: draft.brand, model: draft.model, category: draft.category,
+        usage_status: 'unknown', notifications_enabled: false }, draft.photoUri, saveId.current);
+      void trackRegistrationTime('owned', startedAt);
+      if (!controller.signal.aborted) onSaveOwned(id);
+    } catch {
+      if (!controller.signal.aborted) setError('내 육아용품에 저장하지 못했어요. 입력한 내용을 확인하고 다시 시도해 주세요.');
+    } finally {
+      if (pending.current === controller) {
+        pending.current = null;
+        setBusy(null);
+      }
+    }
   }
 
   return (
@@ -124,11 +175,11 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
         <Pressable accessibilityRole="button" accessibilityLabel="이전 화면으로" onPress={onBack} style={styles.back}>
           <Ionicons name="chevron-back" size={23} color={colors.text} />
         </Pressable>
-        <Text accessibilityRole="header" style={styles.heading}>AI 사진 등록</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{onSaveOwned && !isUsedPhotoAnalysisEnabled ? '사진으로 용품 등록' : 'AI 사진 등록'}</Text>
       </View>
 
       <View style={styles.steps}>
-        {steps.map((step, index) => (
+        {(onSaveOwned && !isUsedPhotoAnalysisEnabled ? ['사진 등록', '직접 입력'] : steps).map((step, index) => (
           <View key={step} style={styles.step}>
             {index > 0 && <View style={styles.stepConnector} />}
             <View style={[styles.stepNumber, index <= stage && styles.activeStep]}>
@@ -144,10 +195,10 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
       {photo ? (
         <View style={styles.preview}>
           <Image source={{ uri: photo }} accessible accessibilityLabel="선택한 육아용품 사진" alt="선택한 육아용품 사진" resizeMode="contain" style={StyleSheet.absoluteFill} />
-          <Pressable accessibilityRole="button" accessibilityLabel="선택한 사진 제거" onPress={() => { pickerVersion.current++; choosePhoto(null); }} style={styles.remove}>
+          <Pressable accessibilityRole="button" disabled={busy === 'save' || busy === 'listing'} accessibilityLabel="선택한 사진 제거" onPress={() => { pickerVersion.current++; choosePhoto(null); }} style={styles.remove}>
             <Ionicons name="close" size={22} color={colors.text} />
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="다른 사진 선택" onPress={pickPhoto} style={styles.replace}>
+          <Pressable accessibilityRole="button" disabled={busy === 'save' || busy === 'listing'} accessibilityLabel="다른 사진 선택" onPress={pickPhoto} style={styles.replace}>
             <Ionicons name="images-outline" size={17} color={colors.text} />
             <Text style={styles.replaceText}>다른 사진 선택</Text>
           </Pressable>
@@ -165,8 +216,8 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
       <View style={styles.panel}>
         <View style={styles.panelHeading}>
           <Ionicons name="sparkles" size={18} color={colors.primary} />
-          <Text accessibilityRole="header" style={styles.panelTitle}>{isUsedPhotoAnalysisEnabled ? (review ? '상품 정보 확인' : 'AI 사진 분석') : 'AI 분석 결과'}</Text>
-          {!isUsedPhotoAnalysisEnabled && <Text style={styles.badge}>준비 중</Text>}
+          <Text accessibilityRole="header" style={styles.panelTitle}>{review ? '상품 정보 확인' : isUsedPhotoAnalysisEnabled ? 'AI 사진 분석' : onSaveOwned ? '상품 정보 입력' : 'AI 분석 결과'}</Text>
+          {!isUsedPhotoAnalysisEnabled && !onSaveOwned && <Text style={styles.badge}>준비 중</Text>}
         </View>
         <View style={styles.panelBody}>
           {review ? (
@@ -179,6 +230,11 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
                     placeholder={placeholder} placeholderTextColor={colors.textMuted} maxLength={maxLength} style={styles.editInput} />
                 </View>
               ))}
+              <View style={styles.editRow}>
+                <Text style={styles.editLabel}>사진에 보이는 특징 (판매글에만 사용)</Text>
+                <TextInput accessibilityLabel="사진에 보이는 특징" value={review.appearance ?? ''} onChangeText={appearance => setReview({ ...review, appearance })}
+                  placeholder="예: 노란색 별 모양 장식" placeholderTextColor={colors.textMuted} maxLength={300} multiline style={styles.editInput} />
+              </View>
               <Text style={styles.editLabel}>카테고리</Text>
               <View style={styles.categories}>
                 {USED_CATEGORIES.map(category => (
@@ -188,9 +244,14 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
                   </Pressable>
                 ))}
               </View>
+              {onSaveOwned && review.brand.trim() && review.model.trim() && review.category ?
+                <ModelReference key={JSON.stringify([review.brand,review.model,review.category])}
+                  brand={review.brand.trim()} model={review.model.trim()} category={review.category} /> : null}
             </>
           ) : isUsedPhotoAnalysisEnabled ? (
             <Text style={styles.notice}>분석을 누르면 제품 사진을 Google Gemini에 보내 상품명과 카테고리를 제안받아요. 아이 얼굴이나 개인정보가 보이지 않는 사진을 골라 주세요.</Text>
+          ) : onSaveOwned ? (
+            <Text style={styles.notice}>제품 사진을 고른 뒤 상품명과 카테고리를 직접 입력해 주세요.</Text>
           ) : (
             <>
               <Text style={styles.notice}>지금은 사진 미리보기만 가능해요. 판매글은 직접 작성할 수 있어요.</Text>
@@ -207,22 +268,30 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
 
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {review ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="확인하고 판매글 작성" onPress={continueToListing} style={styles.manual}>
-          <Text style={styles.manualText}>확인하고 판매글 작성</Text>
-        </Pressable>
-      ) : isUsedPhotoAnalysisEnabled && photo ? (
         <>
-          <Pressable accessibilityRole="button" accessibilityLabel="사진 분석하기" disabled={!!busy}
+          {onSaveOwned && <>
+            <Text style={styles.notice}>내 육아용품에 등록하면 나만 볼 수 있어요. 구매 정보와 사용 여부는 저장한 뒤 추가할 수 있어요.</Text>
+            <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void requireLogin(() => void finishReview('owned'))} style={styles.secondary}>
+              <Text style={styles.replaceText}>{busy === 'save' ? '보관함에 저장 중…' : '내 육아용품에 등록'}</Text>
+            </Pressable>
+          </>}
+          <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void requireLogin(() => void finishReview('listing'))} style={styles.manual}>
+            <Text style={styles.manualText}>{onSaveOwned ? '지금 판매 등록' : '확인하고 판매글 작성'}</Text>
+          </Pressable>
+        </>
+      ) : (isUsedPhotoAnalysisEnabled || onSaveOwned) && photo ? (
+        <>
+          {isUsedPhotoAnalysisEnabled && <Pressable accessibilityRole="button" accessibilityLabel="사진 분석하기" disabled={!!busy}
             onPress={() => void requireLogin(() => void startReview('analyze'))} style={[styles.manual, busy && styles.pending]}>
             {busy ? <ActivityIndicator color={colors.surface} /> : <Ionicons name="sparkles" size={19} color={colors.surface} />}
             <Text style={styles.manualText}>{busy === 'analyze' ? '사진 분석 중…' : busy === 'manual' ? '사진 준비 중…' : '사진 분석하기'}</Text>
-          </Pressable>
+          </Pressable>}
           <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void requireLogin(() => void startReview('manual'))} style={styles.secondary}>
             <Text style={styles.replaceText}>이 사진으로 직접 입력</Text>
           </Pressable>
         </>
       ) : null}
-      {(!isUsedPhotoAnalysisEnabled || !photo || (!!error && !jpeg)) && (
+      {((!isUsedPhotoAnalysisEnabled && !onSaveOwned) || !photo || (!!error && !jpeg)) && (
         <Pressable accessibilityRole="button" accessibilityLabel="직접 판매글 작성" onPress={onManual}
           style={({ pressed }) => [styles.manual, pressed && styles.pressed]}>
           <Ionicons name="create-outline" size={19} color={colors.surface} />
@@ -231,6 +300,31 @@ function PhotoForm({ onBack, onManual, onDraft }: Props) {
       )}
     </ScrollView>
   );
+}
+
+function ModelReference({ brand, model, category }: { brand: string; model: string; category: string }) {
+  const [result, setResult] = useState<{ url?: string; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  async function lookup() {
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('find_used_model_reference', { p_brand: brand, p_model: model, p_category: category });
+      if (error) throw error;
+      if (live.current) setResult(typeof data === 'string' && data.startsWith('https://')
+        ? { url: data, message: '같은 브랜드·모델의 제조사 자료 보기' } : { message: '등록된 제조사 자료가 없어요. 제품 라벨을 확인해 주세요.' });
+    } catch {
+      if (live.current) setResult({ message: '제조사 자료를 찾지 못했어요. 잠시 뒤 다시 시도해 주세요.' });
+    } finally { if (live.current) setBusy(false); }
+  }
+  return <View style={styles.editRow}>
+    <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void lookup(); }} style={styles.category}>
+      <Text style={styles.categoryLabel}>{busy ? '찾는 중…' : '입력한 모델의 제조사 자료 찾기'}</Text>
+    </Pressable>
+    {result?.url ? <Text accessibilityRole="link" onPress={() => { void Linking.openURL(result.url!); }}
+      style={styles.categoryLabel}>{result.message}</Text> : result && <Text style={styles.hint}>{result.message}</Text>}
+  </View>;
 }
 
 const styles = StyleSheet.create({

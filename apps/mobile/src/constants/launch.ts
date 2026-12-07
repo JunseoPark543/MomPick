@@ -8,3 +8,4 @@ export const isUsedDesignPreview = process.env.EXPO_PUBLIC_USED_DESIGN_PREVIEW !
 export const isUsedPreparing = isCommercePreparing && !isUsedDesignPreview;
 
 export const isUsedPhotoAnalysisEnabled = process.env.EXPO_PUBLIC_USED_PHOTO_AI_ENABLED === '1';
+export const isUsedInventoryEnabled = process.env.EXPO_PUBLIC_USED_INVENTORY_ENABLED === '1';

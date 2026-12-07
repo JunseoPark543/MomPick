@@ -1,4 +1,5 @@
 import type { UsedCategory } from './used';
+import { getOwnedItem, getOwnedPhoto, type OwnedItem } from './ownedItems';
 
 export type UsedListingDraft = {
   photoUri: string;
@@ -6,9 +7,23 @@ export type UsedListingDraft = {
   category: UsedCategory;
   brand: string;
   model: string;
+  appearance?: string;
+  ownedItemId?: string;
+  startedAt?: number;
 };
 
-// 두 화면이 전환되는 동안에만 보관한다. 새로고침하면 일반 등록 양식으로 돌아간다.
+export async function buildOwnedListingDraft(item: OwnedItem): Promise<UsedListingDraft> {
+  const current = await getOwnedItem(item.id);
+  if (current.owner_id !== item.owner_id || current.listing_status || current.listing_id) {
+    throw new Error('보관함에서 상품의 현재 판매 상태를 확인해 주세요.');
+  }
+  return {
+    ownedItemId: current.id, title: current.title, category: current.category,
+    brand: current.brand ?? '', model: current.model ?? '', photoUri: await getOwnedPhoto(current.id) ?? '',
+  };
+}
+
+// 구매 정보와 비공개 사진을 주소나 브라우저 저장소에 남기지 않는다.
 const TRANSFER_TIMEOUT = 60_000;
 let pending: {
   ownerId: string;

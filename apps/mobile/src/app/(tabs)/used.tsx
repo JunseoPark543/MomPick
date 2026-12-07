@@ -6,17 +6,22 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import CommerceComingSoon from '@/components/CommerceComingSoon';
 import RegionPicker from '@/components/RegionPicker';
 import TopBar from '@/components/TopBar';
+import { OwnedInventory } from '@/components/used/OwnedInventory';
+import { UsedInsights } from '@/components/used/UsedInsights';
+import { UsedTrades } from '@/components/used/UsedTrades';
 import UsedMarketplace from '@/components/used/UsedMarketplace';
 import UsedPhotoRegistration from '@/components/used/UsedPhotoRegistration';
 import { UsedSections } from '@/components/used/UsedSections';
-import { isUsedDesignPreview, isUsedPreparing } from '@/constants/launch';
+import { isUsedDesignPreview, isUsedInventoryEnabled, isUsedPreparing } from '@/constants/launch';
 import { colors } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { getOwnedItem } from '@/lib/ownedItems';
 import { useProfile } from '@/lib/profile';
 import { useRequireLogin } from '@/lib/requireLogin';
 import { supabase } from '@/lib/supabase';
 import { USED_COLUMNS, type UsedCategory, type UsedItem } from '@/lib/used';
-import { prepareUsedListingDraft, type UsedListingDraft } from '@/lib/usedListingDraft';
+import { trackUsedEvent } from '@/lib/usedEvents';
+import { buildOwnedListingDraft, prepareUsedListingDraft, type UsedListingDraft } from '@/lib/usedListingDraft';
 
 const tabs = [
   { id: 'market', label: '중고마켓' },
@@ -27,11 +32,12 @@ const tabs = [
 type Section = typeof tabs[number]['id'];
 
 export default function UsedScreen() {
-  return isUsedPreparing ? <CommerceComingSoon section="used" /> : <UsedHub />;
+  const { session } = useAuth();
+  return isUsedPreparing ? <CommerceComingSoon section="used" /> : <UsedHub key={session?.user.id ?? 'guest'} />;
 }
 
 function UsedHub() {
-  const params = useLocalSearchParams<{ section?: string; view?: string }>();
+  const params = useLocalSearchParams<{ section?: string; view?: string; ownedId?: string }>();
   const section = tabs.find(tab => tab.id === params.section)?.id ?? 'market';
   const photoOpen = params.view === 'photo';
   const { session } = useAuth();
@@ -39,9 +45,14 @@ function UsedHub() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
+  const [saleError, setSaleError] = useState('');
+  const saleRequest = useRef(0);
+  useFocusEffect(useCallback(() => () => { saleRequest.current++; }, []));
 
   function select(next: Section) {
-    router.setParams({ section: next, view: undefined });
+    saleRequest.current++;
+    setSaleError('');
+    router.setParams({ section: next, view: undefined, ownedId: undefined });
     setSearchOpen(false);
     setDraft('');
     setSearch('');
@@ -53,13 +64,14 @@ function UsedHub() {
       setDraft('');
       setSearch('');
     } else {
-      router.setParams({ section: 'market', view: undefined });
+      select('market');
       setSearchOpen(true);
     }
   }
 
   function goBack() {
     if (photoOpen) router.setParams({ view: undefined });
+    else if (section === 'owned' && params.ownedId) router.setParams({ ownedId: undefined });
     else if (router.canGoBack()) router.back();
     else router.navigate('/home');
   }
@@ -67,12 +79,27 @@ function UsedHub() {
   const openPhoto = () => router.setParams({ view: 'photo' });
   const openManual = () => { void requireLogin(() => router.push('/used/new')); };
   const openChats = () => { void requireLogin(() => router.push('/chats')); };
+  const openOwned = (id?: string | null) => router.setParams({ section: 'owned', view: undefined, ownedId: id ?? undefined });
+  const openListing = (id: string) => router.push({ pathname: '/used/[id]', params: { id } });
   function openListingDraft(confirmed: UsedListingDraft) {
     void requireLogin(() => {
       if (!session) return;
       const token = prepareUsedListingDraft(session.user.id, confirmed);
-      router.push({ pathname: '/used/new', params: { draft: token } });
+      void trackUsedEvent('listing_draft_created');
+      router.push({ pathname: '/used/new', params: { draft: token, ...(confirmed.ownedItemId && { owned: '1' }) } });
     });
+  }
+  async function prepareSale(id: string) {
+    const request = ++saleRequest.current;
+    setSaleError('');
+    try {
+      const item = await getOwnedItem(id);
+      if (item.owner_id !== session?.user.id || request !== saleRequest.current) return;
+      const draft = await buildOwnedListingDraft(item);
+      if (request === saleRequest.current) openListingDraft(draft);
+    } catch {
+      if (request === saleRequest.current) setSaleError('판매 양식을 열 수 없어요. 내 육아용품에서 현재 판매 상태를 확인해 주세요.');
+    }
   }
 
   return (
@@ -115,13 +142,18 @@ function UsedHub() {
             <Pressable accessibilityRole="button" onPress={() => setSearch(draft.trim())} style={styles.searchButton}><Text style={styles.searchLabel}>검색</Text></Pressable>
           </View>
         )}
+        {!!saleError && <Text accessibilityRole="alert" style={styles.error}>{saleError}</Text>}
         {photoOpen ? (
-          <UsedPhotoRegistration onBack={() => router.setParams({ view: undefined })} onManual={openManual} onDraft={openListingDraft} />
+          <UsedPhotoRegistration onBack={() => router.setParams({ view: undefined })} onManual={openManual} onDraft={openListingDraft}
+            onSaveOwned={isUsedInventoryEnabled ? openOwned : undefined} />
         ) : section === 'market' ? (
           <MarketFeed search={search} onPhoto={openPhoto} onManual={openManual} />
         ) : (
-          <ScrollView key={section}>
-            <UsedSections section={section} showExamples={isUsedDesignPreview} onOpenChats={openChats} onAddItem={openPhoto} />
+          <ScrollView key={section === 'owned' ? params.ownedId ?? 'owned' : section} keyboardShouldPersistTaps="handled">
+            {!isUsedInventoryEnabled ? <UsedSections section={section} showExamples={isUsedDesignPreview} onOpenChats={openChats} onAddItem={openPhoto} /> :
+              section === 'owned' ? <OwnedInventory selectedId={params.ownedId} onSelect={openOwned} onAddPhoto={openPhoto} onSell={openListingDraft} onOpenListing={openListing} /> :
+              section === 'recommend' ? <UsedInsights onLogin={() => router.push('/login')} onOpenOwned={openOwned} onPrepareSale={id => { void prepareSale(id); }} /> :
+              <UsedTrades openOwned={openOwned} />}
           </ScrollView>
         )}
       </View>
@@ -186,6 +218,7 @@ function MarketFeed({ search, onPhoto, onManual }: { search: string; onPhoto: ()
 }
 
 const styles = StyleSheet.create({
+  error: { margin: 12, color: '#9D3642', fontSize: 14 },
   page: { flex: 1, alignItems: 'center', backgroundColor: colors.background },
   column: { flex: 1, width: '100%', maxWidth: 680, backgroundColor: colors.surface },
   header: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

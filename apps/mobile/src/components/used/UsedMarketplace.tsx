@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { isUsedInventoryEnabled, isUsedPhotoAnalysisEnabled } from '@/constants/launch';
 import { colors } from '@/constants/theme';
 import { formatWon } from '@/lib/format';
 import { timeAgo } from '@/lib/time';
@@ -25,6 +26,7 @@ type Props = {
 
 const categories: Category[] = ['all', ...USED_CATEGORIES];
 const accentText = '#A33C46';
+const photoLabel = isUsedInventoryEnabled && !isUsedPhotoAnalysisEnabled ? '사진으로 등록' : 'AI 사진 등록';
 
 export default function UsedMarketplace({
   items, category, onCategory, region, onRegion, onPhoto, onManual, onItem,
@@ -42,7 +44,8 @@ export default function UsedMarketplace({
             <View style={styles.bannerBody}>
               <View style={styles.bannerCopy}>
                 <Text accessibilityRole="header" style={styles.headline}>{'안 쓰는 육아용품,\n사진으로 등록'}</Text>
-                <Text style={styles.hint}>사진 등록을 미리 체험해 보세요.</Text>
+                <Text style={styles.hint}>{isUsedInventoryEnabled ? '내 보관함에 담거나 판매글을 작성해요.' :
+                  isUsedPhotoAnalysisEnabled ? '사진을 보고 상품 정보를 제안해요.' : '사진 등록을 미리 체험해 보세요.'}</Text>
               </View>
               <View aria-hidden style={styles.illustration}>
                 <Ionicons name="camera-outline" size={57} color={colors.primary} />
@@ -51,9 +54,9 @@ export default function UsedMarketplace({
               </View>
             </View>
             <View style={styles.actions}>
-              <Pressable accessibilityRole="button" accessibilityLabel="AI 사진 등록" onPress={onPhoto} style={({ pressed }) => [styles.photoAction, pressed && styles.pressed]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={photoLabel} onPress={onPhoto} style={({ pressed }) => [styles.photoAction, pressed && styles.pressed]}>
                 <Ionicons name="camera-outline" size={20} color={colors.surface} />
-                <Text style={styles.photoLabel}>AI 사진 등록</Text>
+                <Text style={styles.photoLabel}>{photoLabel}</Text>
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="직접 등록하기" onPress={onManual} style={({ pressed }) => [styles.manualAction, pressed && styles.pressed]}>
                 <Text style={styles.manualLabel}>직접 등록하기</Text>

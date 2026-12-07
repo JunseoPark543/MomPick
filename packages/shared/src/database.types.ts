@@ -1203,8 +1203,75 @@ export type Database = {
           },
         ]
       }
+      owned_items: {
+        Row: {
+          brand: string | null
+          category: string
+          checked_at: string | null
+          created_at: string
+          id: string
+          listing_id: string | null
+          listing_status: string | null
+          model: string | null
+          notifications_enabled: boolean
+          owner_id: string
+          purchase_price: number | null
+          purchase_price_edited: boolean
+          purchased_on: string | null
+          snoozed_until: string | null
+          source_purchase_id: string | null
+          title: string
+          updated_at: string
+          usage_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand?: string | null
+          category: string
+          checked_at?: string | null
+          created_at?: string
+          id?: string
+          listing_id?: string | null
+          listing_status?: string | null
+          model?: string | null
+          notifications_enabled?: boolean
+          owner_id: string
+          purchase_price?: number | null
+          purchase_price_edited?: boolean
+          purchased_on?: string | null
+          snoozed_until?: string | null
+          source_purchase_id?: string | null
+          title: string
+          updated_at?: string
+          usage_status?: string
+        }
+        Update: {
+          brand?: string | null
+          category?: string
+          checked_at?: string | null
+          created_at?: string
+          id?: string
+          listing_id?: string | null
+          listing_status?: string | null
+          model?: string | null
+          notifications_enabled?: boolean
+          owner_id?: string
+          purchase_price?: number | null
+          purchase_price_edited?: boolean
+          purchased_on?: string | null
+          snoozed_until?: string | null
+          source_purchase_id?: string | null
+          title?: string
+          updated_at?: string
+          usage_status?: string
+        }
+        Relationships: []
+      }
       used_items: {
         Row: {
+          listing_brand: string | null
+          listing_model: string | null
+          owned_item_id: string | null
           buyer_id: string | null
           category: string
           chat_count: number
@@ -1230,6 +1297,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          listing_brand?: string | null
+          listing_model?: string | null
+          owned_item_id?: string | null
           buyer_id?: string | null
           category: string
           chat_count?: number
@@ -1254,6 +1324,9 @@ export type Database = {
           usage_period?: string | null
         }
         Update: {
+          listing_brand?: string | null
+          listing_model?: string | null
+          owned_item_id?: string | null
           buyer_id?: string | null
           category?: string
           chat_count?: number
@@ -1283,6 +1356,13 @@ export type Database = {
             columns: ["buyer_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "used_items_owned_item_id_fkey"
+            columns: ["owned_item_id"]
+            isOneToOne: true
+            referencedRelation: "owned_items"
             referencedColumns: ["id"]
           },
           {
@@ -1412,6 +1492,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      change_used_insights: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      get_owned_price_insight: { Args: { p_owned_id: string }; Returns: Json }
+      get_used_insights: { Args: { p_owned_id?: string }; Returns: Json }
       apply_perk: { Args: { p_perk: string }; Returns: undefined }
       apply_seller: {
         Args: {
@@ -1425,6 +1508,27 @@ export type Database = {
       }
       can_manage_product_folder: { Args: { folder: string }; Returns: boolean }
       can_report_chat_room: { Args: { p_room: string }; Returns: boolean }
+      delete_owned_item: { Args: { p_id: string }; Returns: undefined }
+      get_owned_photo: { Args: { p_id: string; p_thumbnail?: boolean }; Returns: Json }
+      get_owned_summary: { Args: Record<PropertyKey, never>; Returns: Json }
+      import_owned_purchase: { Args: { p_listing_id: string }; Returns: string }
+      list_owned_items: {
+        Args: { p_offset: number; p_limit: number; p_filter: string }
+        Returns: Database["public"]["Tables"]["owned_items"]["Row"][]
+      }
+      review_owned_item: { Args: { p_id: string; p_answer: string }; Returns: undefined }
+      save_owned_item: {
+        Args: {
+          p_id: string
+          p_owner: string
+          p_create: boolean
+          p_fields: Json
+          p_replace_photo: boolean
+          p_photo_base64?: string
+          p_thumbnail_base64?: string
+        }
+        Returns: string
+      }
       cancel_sterilization: { Args: { p_id: string }; Returns: undefined }
       cancel_subscription: { Args: { p_id: string }; Returns: undefined }
       claim_instagram_dm_event: {
@@ -1475,6 +1579,19 @@ export type Database = {
           p_recipient_phone: string
         }
         Returns: string
+      }
+      record_used_event: { Args: { p_kind: string }; Returns: undefined }
+      record_used_registration_time: { Args: { p_kind: string; p_seconds: number }; Returns: undefined }
+      find_used_model_reference: { Args: { p_brand: string; p_model: string; p_category: string }; Returns: string | null }
+      record_used_analysis_metric: {
+        Args: { p_ok: boolean; p_model: string; p_latency: number; p_input?: number; p_output?: number; p_cost?: number }
+        Returns: undefined
+      }
+      propose_used_trade_price: { Args: { p_item_id: string; p_amount: number }; Returns: undefined }
+      confirm_used_trade_price: { Args: { p_item_id: string; p_amount: number }; Returns: undefined }
+      get_my_used_trade_prices: {
+        Args: { p_item_ids: string[] }
+        Returns: { item_id: string; amount: number; confirmed_at: string | null }[]
       }
       record_web_activity: {
         Args: { p_kind: string; p_visit_key?: string }

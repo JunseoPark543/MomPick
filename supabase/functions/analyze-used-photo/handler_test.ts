@@ -102,3 +102,33 @@ Deno.test("response schema excludes invented categories, invalid types and block
   equal(unknown.status, 200);
   equal((await unknown.json()).category, null);
 });
+
+Deno.test("appearance stays editable and provider usage is recorded without image or account data", async () => {
+  let recorded = false;
+  const fields = { ...proposed, appearance: "노란 별 모양 장식" };
+  const result = await handlePhotoAnalysis(request(), { ...config, measure: (metric) => {
+    equal(Object.keys(metric).sort(), ["input", "latency", "ok", "output"]);
+    equal(metric.input, 20);
+    equal(metric.output, 12);
+    equal(metric.ok, true);
+    recorded = true;
+    return Promise.resolve();
+  } }, backend([session, reserve, () => Response.json({
+    usageMetadata: { promptTokenCount: 20, totalTokenCount: 32 },
+    candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(fields) }] } }],
+  })]));
+  equal(await result.json(), fields);
+  equal(recorded, true);
+});
+
+Deno.test("provider timeout remains retryable even when metering is unavailable", async () => {
+  let measured = false;
+  const result = await handlePhotoAnalysis(request(), { ...config, measure: (metric) => {
+    equal(metric.ok, false);
+    measured = true;
+    return Promise.reject(new Error("offline"));
+  } }, backend([session, reserve, () => { throw new DOMException("timeout", "TimeoutError"); }]));
+  equal(measured, true);
+  equal(result.status, 504);
+  equal((await result.json()).code, "timeout");
+});

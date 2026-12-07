@@ -1,15 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
 import AppTextInput from '@/components/AppTextInput';
 import CheckRow from '@/components/CheckRow';
 import FormScreen from '@/components/FormScreen';
 import SegmentedTabs from '@/components/SegmentedTabs';
-import { isUsedPreparing } from '@/constants/launch';
+import { isUsedInventoryEnabled, isUsedPreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import {
@@ -25,14 +25,17 @@ import {
 } from '@/lib/used';
 import { supabase } from '@/lib/supabase';
 import { clearUsedListingDraft, readUsedListingDraft, type UsedListingDraft } from '@/lib/usedListingDraft';
+import { trackRegistrationTime } from '@/lib/usedEvents';
 
 export default function NewUsedItemScreen() {
-  const { session } = useAuth();
-  const params = useLocalSearchParams<{ draft?: string }>();
+  const { session, isLoading } = useAuth();
+  const params = useLocalSearchParams<{ draft?: string; owned?: string }>();
   const token = typeof params.draft === 'string' ? params.draft : undefined;
   if (isUsedPreparing) return <Redirect href="/used" />;
+  if (isLoading) return <ActivityIndicator color={colors.primary} />;
+  if (!session) return <Redirect href="/login" />;
   return (
-    <NewUsedItemForm key={`${session?.user.id ?? ''}/${token ?? ''}`} token={token}
+    <NewUsedItemForm key={`${session.user.id}/${token ?? ''}/${params.owned ?? ''}`} token={token} linked={params.owned === '1'}
       initialDraft={readUsedListingDraft(session?.user.id, token)} />
   );
 }
@@ -42,24 +45,37 @@ function draftDescription(draft: UsedListingDraft) {
     `${draft.title} 판매합니다.`,
     draft.brand && `브랜드: ${draft.brand}`,
     draft.model && `모델명: ${draft.model}`,
+    draft.appearance,
   ].filter(Boolean).join('\n');
 }
 
-function NewUsedItemForm({ token, initialDraft }: { token?: string; initialDraft: UsedListingDraft | null }) {
+function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; initialDraft: UsedListingDraft | null; linked: boolean }) {
+  const [startedAt] = useState(() => initialDraft?.startedAt ?? Date.now());
   const { session } = useAuth();
-  const [images, setImages] = useState<string[]>(() => initialDraft ? [initialDraft.photoUri] : []);
+  const [images, setImages] = useState<string[]>(() => initialDraft?.photoUri ? [initialDraft.photoUri] : []);
   const [title, setTitle] = useState(initialDraft?.title ?? '');
+  const [brand, setBrand] = useState(initialDraft?.brand ?? '');
+  const [model, setModel] = useState(initialDraft?.model ?? '');
+  const [ownedItemId] = useState(initialDraft?.ownedItemId);
   const [category, setCategory] = useState<UsedCategory>(initialDraft?.category ?? 'stroller');
   const [isFree, setIsFree] = useState(false);
   const [price, setPrice] = useState('');
   const [condition, setCondition] = useState<UsedCondition | ''>(initialDraft ? '' : 'good');
   const [size, setSize] = useState('');
   const [usagePeriod, setUsagePeriod] = useState('');
-  const [description, setDescription] = useState(() => initialDraft ? draftDescription(initialDraft) : '');
+  const [description, setDescription] = useState(() => initialDraft
+    ? (isUsedInventoryEnabled ? [`${initialDraft.title} 판매합니다.`, initialDraft.appearance].filter(Boolean).join('\n') : draftDescription(initialDraft))
+    : '');
   const [safePay, setSafePay] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [missingDraft] = useState(Boolean(token && !initialDraft));
+  const submitting = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   // 화면이 마운트된 뒤 소비하므로 React가 첫 렌더를 반복해도 입력값이 유지된다.
   useEffect(() => {
@@ -79,20 +95,27 @@ function NewUsedItemForm({ token, initialDraft }: { token?: string; initialDraft
   }
 
   async function handleSubmit() {
+    if (submitting.current || (linked && (!ownedItemId || !isUsedInventoryEnabled))) return;
     const priceNumber = isFree ? 0 : Number(price.replace(/[^0-9]/g, ''));
     if (images.length === 0) return setErrorMessage('사진을 1장 이상 올려 주세요.');
     if (!title.trim()) return setErrorMessage('제목을 입력해 주세요.');
     if (!isFree && !priceNumber) return setErrorMessage('가격을 입력하거나 나눔을 선택해 주세요.');
+    if (!Number.isSafeInteger(priceNumber) || priceNumber > 2147483647) return setErrorMessage('가격은 21억 4748만 3647원까지 입력할 수 있어요.');
     if (!condition) return setErrorMessage('상품 상태를 선택해 주세요.');
     if (!session) return;
 
+    submitting.current = true;
     setSaving(true);
     setErrorMessage('');
     const uploaded: string[] = [];
+    let attemptedInsert = false;
     try {
       for (const uri of images) {
+        if (!active.current) throw new Error('screen closed');
         uploaded.push(await uploadUsedImage(session.user.id, uri));
       }
+      if (!active.current || (await supabase.auth.getSession()).data.session?.user.id !== session.user.id) throw new Error('session changed');
+      attemptedInsert = true;
       const { data, error } = await supabase
         .from('used_items')
         .insert({
@@ -105,21 +128,35 @@ function NewUsedItemForm({ token, initialDraft }: { token?: string; initialDraft
           description: description.trim(),
           safe_pay_available: safePay,
           image_paths: uploaded,
+          ...(isUsedInventoryEnabled ? { listing_brand: brand.trim() || null, listing_model: model.trim() || null } : {}),
+          ...(ownedItemId ? { owned_item_id: ownedItemId } : {}),
         })
         .select('id')
         .single();
       if (error || !data) throw error ?? new Error('insert failed');
-      router.replace({ pathname: '/used/[id]', params: { id: data.id } });
-    } catch {
-      // 글 등록에 실패하면 올려둔 사진도 지운다
-      await deleteUsedImages(uploaded);
-      setErrorMessage('등록하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
-      setSaving(false);
+      void trackRegistrationTime('listing', startedAt);
+      if (active.current) router.replace({ pathname: '/used/[id]', params: { id: data.id } });
+    } catch (err) {
+      // 응답만 끊긴 경우 이미 게시된 글의 사진을 삭제하지 않는다.
+      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
+      if (!attemptedInsert || /^[0-9A-Z]{5}$/.test(code)) await deleteUsedImages(uploaded).catch(() => undefined);
+      if (active.current) {
+        setErrorMessage(code === '23505' && ownedItemId ? '이미 판매글이 있어요. 내 육아용품에서 판매글을 확인해 주세요.' : '등록을 확인할 수 없어요. 내 거래 내역을 확인한 뒤 다시 시도해 주세요.');
+        setSaving(false);
+        submitting.current = false;
+      }
     }
   }
 
+  if (linked && (!ownedItemId || !isUsedInventoryEnabled)) {
+    return <FormScreen><Text style={styles.label}>판매 초안을 다시 열어 주세요</Text>
+      <Text style={styles.hint}>내 육아용품에서 상품을 선택해 판매 등록을 다시 시작해 주세요.</Text>
+      <AppButton title="내 육아용품 보기" onPress={() => router.replace({ pathname: '/used', params: { section: 'owned' } })} />
+    </FormScreen>;
+  }
   return (
     <FormScreen>
+      {ownedItemId && <Text style={styles.hint}>선택한 사진과 아래 내용이 판매글에 공개돼요. 구매일·구매 금액·사용 여부는 내 보관함에만 남아요.</Text>}
       {missingDraft && <Text style={styles.hint}>초안을 불러올 수 없어요. 아래에서 판매글을 직접 작성해 주세요.</Text>}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photos}>
         {images.length < MAX_IMAGES ? (
@@ -146,6 +183,10 @@ function NewUsedItemForm({ token, initialDraft }: { token?: string; initialDraft
       </ScrollView>
 
       <AppTextInput label="제목" value={title} onChangeText={setTitle} placeholder="예: 절충형 유모차 팝니다" maxLength={60} />
+      {isUsedInventoryEnabled && <>
+        <AppTextInput label="공개할 브랜드 (선택)" accessibilityLabel="공개할 브랜드" value={brand} onChangeText={setBrand} maxLength={80} />
+        <AppTextInput label="공개할 모델명 (선택)" accessibilityLabel="공개할 모델명" value={model} onChangeText={setModel} maxLength={80} />
+      </>}
 
       <View style={styles.section}>
         <Text style={styles.label}>카테고리</Text>
@@ -220,8 +261,11 @@ function NewUsedItemForm({ token, initialDraft }: { token?: string; initialDraft
       </View>
 
       {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
+      {!!ownedItemId && !!errorMessage && <AppButton variant="text" title="내 육아용품에서 상품 확인" onPress={() => {
+        router.replace({ pathname: '/used', params: { section: 'owned', ownedId: ownedItemId } });
+      }} />}
 
-      <AppButton title={saving ? '올리는 중…' : '등록하기'} onPress={handleSubmit} loading={saving} />
+      <AppButton title={saving ? '올리는 중…' : isUsedInventoryEnabled ? '판매글 공개하기' : '등록하기'} onPress={handleSubmit} loading={saving} />
     </FormScreen>
   );
 }
