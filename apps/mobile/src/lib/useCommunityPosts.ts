@@ -6,7 +6,7 @@ import { fetchFeed, type Feed, type FeedFilter, type Post } from './posts';
 const PAGE_SIZE = 20;
 const LOAD_ERROR = '글을 불러오지 못했어요. 다시 시도해 주세요.';
 
-type Options = FeedFilter & { feed: Feed; userId?: string | null; showPopular?: boolean };
+type Options = FeedFilter & { feed: Feed; userId?: string | null; showPopular?: boolean; enabled?: boolean };
 type Phase = 'loading' | 'refreshing' | 'more' | 'idle';
 type FeedState = {
   key: string;
@@ -21,7 +21,7 @@ function initialState(key: string): FeedState {
   return { key, posts: [], popularPosts: [], phase: 'loading', hasMore: false, errorMessage: '' };
 }
 
-export function useCommunityPosts({ feed, sigungu, cohortMonth, category, search, userId, showPopular }: Options) {
+export function useCommunityPosts({ feed, sigungu, cohortMonth, category, search, userId, showPopular, enabled = true }: Options) {
   const key = JSON.stringify([userId, feed, sigungu, cohortMonth, category, search, showPopular]);
   const [state, setState] = useState(() => initialState(key));
   const active = useRef<AbortController | null>(null);
@@ -73,13 +73,14 @@ export function useCommunityPosts({ feed, sigungu, cohortMonth, category, search
   }, [key, showPopular, sigungu, cohortMonth, fetchPage]);
 
   useFocusEffect(useCallback(() => {
+    if (!enabled) return;
     void reset(false);
     return () => {
       active.current?.abort();
       active.current = null;
       cursor.current = null;
     };
-  }, [reset]));
+  }, [reset, enabled]));
 
   const refresh = () => reset(true);
   const loadMore = () => {

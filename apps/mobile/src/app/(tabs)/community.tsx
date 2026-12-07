@@ -22,11 +22,14 @@ const headerLogo = require('../../../assets/images/logo-header.png');
 
 const POSTS_BEFORE_HIGHLIGHTS = 5;
 
-const boards: { value: Feed; label: string }[] = [
+type CommunityTab = Feed | 'contests';
+
+const boards: { value: CommunityTab; label: string }[] = [
   { value: 'all', label: '전체글 보기' },
   { value: 'local', label: '우리 동네' },
   { value: 'cohort', label: '동기 모임' },
   { value: 'best', label: '인기글' },
+  { value: 'contests', label: '대회' },
 ];
 
 export default function CommunityScreen() {
@@ -35,24 +38,27 @@ export default function CommunityScreen() {
   const requireLogin = useRequireLogin();
   const list = useRef<FlatList<Post>>(null);
   const sigungu = profile?.neighborhood?.sigungu ?? null;
-  const [selectedFeed, setSelectedFeed] = useState<Feed>(session ? 'local' : 'all');
+  const [selectedTab, setSelectedTab] = useState<CommunityTab>(session ? 'local' : 'all');
   const [category, setCategory] = useState<Category | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
-  const feed = !session && (selectedFeed === 'local' || selectedFeed === 'cohort') ? 'all' : selectedFeed;
+  const tab = !session && (selectedTab === 'local' || selectedTab === 'cohort') ? 'all' : selectedTab;
+  const showingContests = tab === 'contests';
+  const feed = showingContests ? 'all' : tab;
   const overview = (feed === 'all' || feed === 'local') && !category && !search;
   const { posts, popularPosts, loading, refreshing, loadingMore, errorMessage, refresh, loadMore } = useCommunityPosts({
     feed, sigungu, cohortMonth: childBirthMonth, category, search, showPopular: overview, userId: session?.user.id,
+    enabled: !showingContests,
   });
 
   function scrollToStart() {
     list.current?.scrollToOffset({ offset: 0, animated: false });
   }
 
-  function selectBoard(next: Feed) {
+  function selectBoard(next: CommunityTab) {
     const open = () => {
-      setSelectedFeed(next);
+      setSelectedTab(next);
       setCategory(null);
       setSearch('');
       setDraft('');
@@ -115,9 +121,13 @@ export default function CommunityScreen() {
               <Image alt="" source={headerLogo} resizeMode="contain" style={styles.brand} />
             </Pressable>
             <Text accessibilityRole="header" style={styles.headerTitle}>맘픽 동네모임</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? '검색 닫기' : '게시글 검색'} aria-expanded={searchOpen} onPress={toggleSearch} style={styles.iconButton}>
-              <Ionicons name={searchOpen ? 'close-outline' : 'search-outline'} size={24} color={colors.text} />
-            </Pressable>
+            <View style={styles.iconButton}>
+              {!showingContests && (
+                <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? '검색 닫기' : '게시글 검색'} aria-expanded={searchOpen} onPress={toggleSearch} style={styles.iconButton}>
+                  <Ionicons name={searchOpen ? 'close-outline' : 'search-outline'} size={24} color={colors.text} />
+                </Pressable>
+              )}
+            </View>
           </View>
         </TopBar>
 
@@ -134,52 +144,61 @@ export default function CommunityScreen() {
         <View style={styles.boardBar}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.boards}>
             {boards.map(({ value, label }) => (
-              <Pressable key={value} accessibilityRole="button" aria-pressed={feed === value} onPress={() => selectBoard(value)} style={styles.board}>
-                <Text style={[styles.boardLabel, feed === value && styles.boardSelected]}>{label}</Text>
-                {feed === value && <View style={styles.underline} />}
+              <Pressable key={value} accessibilityRole="button" aria-pressed={tab === value} onPress={() => selectBoard(value)} style={styles.board}>
+                <Text style={[styles.boardLabel, tab === value && styles.boardSelected]}>{label}</Text>
+                {tab === value && <View style={styles.underline} />}
               </Pressable>
             ))}
           </ScrollView>
         </View>
 
-        <FlatList
-          ref={list} style={styles.list} data={posts} keyExtractor={post => post.id}
-          keyboardShouldPersistTaps="handled"
-          renderItem={({ item, index }) => (
-            <>
-              <PostCard post={item} />
-              {overview && index + 1 === Math.min(POSTS_BEFORE_HIGHLIGHTS, posts.length) && renderHighlights()}
-            </>
-          )}
-          onEndReached={loadMore} onEndReachedThreshold={0.4}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
-          ListHeaderComponent={
-            <CommunityIntro category={category} onCategory={next => { setCategory(next); scrollToStart(); }} title={title} />
-          }
-          ListEmptyComponent={
-            loading ? <ActivityIndicator accessibilityLabel="글 불러오는 중" color={colors.primary} style={styles.spinner} /> :
-            !errorMessage ? (
-              <View>
-                <Text style={styles.empty}>{search || category ? '조건에 맞는 글이 없어요.' : feed === 'best' ? '아직 베스트로 선정된 글이 없어요.' : '아직 글이 없어요. 첫 이야기를 들려주세요.'}</Text>
-                {overview && renderHighlights()}
-              </View>
-            ) : undefined
-          }
-          ListFooterComponent={errorMessage ? (
-            <View style={styles.feedback}>
-              <Text style={styles.feedbackText}>{errorMessage}</Text>
-              <Pressable accessibilityRole="button" onPress={refresh} style={styles.searchSubmit}><Text style={styles.moreText}>다시 시도</Text></Pressable>
-            </View>
-          ) : loadingMore ? <ActivityIndicator color={colors.primary} /> : undefined}
-          contentContainerStyle={styles.listContent}
-        />
+        {showingContests ? (
+          <View style={styles.contests}>
+            <Ionicons name="trophy-outline" size={30} color={colors.primary} />
+            <Text style={styles.contestsText}>아직 등록된 대회가 없어요.</Text>
+          </View>
+        ) : (
+          <>
+            <FlatList
+              ref={list} style={styles.list} data={posts} keyExtractor={post => post.id}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item, index }) => (
+                <>
+                  <PostCard post={item} />
+                  {overview && index + 1 === Math.min(POSTS_BEFORE_HIGHLIGHTS, posts.length) && renderHighlights()}
+                </>
+              )}
+              onEndReached={loadMore} onEndReachedThreshold={0.4}
+              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
+              ListHeaderComponent={
+                <CommunityIntro category={category} onCategory={next => { setCategory(next); scrollToStart(); }} title={title} />
+              }
+              ListEmptyComponent={
+                loading ? <ActivityIndicator accessibilityLabel="글 불러오는 중" color={colors.primary} style={styles.spinner} /> :
+                !errorMessage ? (
+                  <View>
+                    <Text style={styles.empty}>{search || category ? '조건에 맞는 글이 없어요.' : feed === 'best' ? '아직 베스트로 선정된 글이 없어요.' : '아직 글이 없어요. 첫 이야기를 들려주세요.'}</Text>
+                    {overview && renderHighlights()}
+                  </View>
+                ) : undefined
+              }
+              ListFooterComponent={errorMessage ? (
+                <View style={styles.feedback}>
+                  <Text style={styles.feedbackText}>{errorMessage}</Text>
+                  <Pressable accessibilityRole="button" onPress={refresh} style={styles.searchSubmit}><Text style={styles.moreText}>다시 시도</Text></Pressable>
+                </View>
+              ) : loadingMore ? <ActivityIndicator color={colors.primary} /> : undefined}
+              contentContainerStyle={styles.listContent}
+            />
 
-        <Pressable
-          accessibilityRole="button" accessibilityLabel="글쓰기"
-          onPress={() => requireLogin(() => router.push({ pathname: '/post/write', params: { board: feed === 'cohort' ? 'cohort' : 'local' } }))}
-          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}>
-          <Ionicons name="add" size={26} color={colors.surface} />
-        </Pressable>
+            <Pressable
+              accessibilityRole="button" accessibilityLabel="글쓰기"
+              onPress={() => requireLogin(() => router.push({ pathname: '/post/write', params: { board: feed === 'cohort' ? 'cohort' : 'local' } }))}
+              style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}>
+              <Ionicons name="add" size={26} color={colors.surface} />
+            </Pressable>
+          </>
+        )}
       </View>
     </View>
   );
@@ -199,8 +218,8 @@ const styles = StyleSheet.create({
   brand: { width: 44, height: 28 },
   headerTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
   boardBar: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  boards: { paddingHorizontal: 18, gap: 20 },
-  board: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  boards: { flexGrow: 1, maxWidth: 416, paddingHorizontal: 4, justifyContent: 'space-evenly' },
+  board: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   boardLabel: { fontSize: 15, fontWeight: '500', color: '#796D67' },
   boardSelected: { color: colors.text, fontWeight: '800' },
   underline: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, borderRadius: 2, backgroundColor: colors.primary },
@@ -215,6 +234,8 @@ const styles = StyleSheet.create({
   more: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3 },
   moreText: { fontSize: 14, fontWeight: '600', color: '#A33C46' },
   spinner: { marginVertical: 36 },
+  contests: { paddingHorizontal: 18, paddingVertical: 48, alignItems: 'center', gap: 12 },
+  contestsText: { color: colors.textMuted, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   empty: { margin: 24, paddingVertical: 14, lineHeight: 22, textAlign: 'center', fontSize: 15, color: colors.textMuted },
   feedback: { alignItems: 'center', margin: 24 },
   feedbackText: { color: colors.text, fontSize: 15, textAlign: 'center' },
