@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect } from 'expo-router';
+import { Redirect, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -26,8 +26,10 @@ const emptyFields: ProductFields = { title: '', brand: '', model: '', category: 
 type Props = { onBack: () => void; onManual: () => void; onDraft: (draft: UsedListingDraft) => void; onSaveOwned?: (id: string) => void };
 
 export default function UsedPhotoRegistration(props: Props) {
-  const { session } = useAuth();
-  return <PhotoForm key={session?.user.id ?? 'guest'} {...props} />;
+  const { session, isLoading } = useAuth();
+  if (isLoading) return <ActivityIndicator accessibilityLabel="로그인 상태 확인 중" color={colors.primary} />;
+  if (!session) return <Redirect href="/login" />;
+  return <PhotoForm key={session.user.id} {...props} />;
 }
 
 function PhotoForm({ onBack, onManual, onDraft, onSaveOwned }: Props) {

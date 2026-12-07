@@ -76,7 +76,7 @@ function UsedHub() {
     else router.navigate('/home');
   }
 
-  const openPhoto = () => router.setParams({ view: 'photo' });
+  const openPhoto = () => { void requireLogin(() => router.setParams({ view: 'photo' })); };
   const openManual = () => { void requireLogin(() => router.push('/used/new')); };
   const openChats = () => { void requireLogin(() => router.push('/chats')); };
   const openOwned = (id?: string | null) => router.setParams({ section: 'owned', view: undefined, ownedId: id ?? undefined });
@@ -228,8 +228,8 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 20, fontWeight: '800' },
   tabs: { flexDirection: 'row', paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
   tab: { flex: 1, minHeight: 44, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
-  tabLabel: { fontSize: 15, fontWeight: '600', color: '#625955', textAlign: 'center' },
-  activeLabel: { color: '#A33C46', fontWeight: '800' },
+  tabLabel: { fontSize: 15, fontWeight: '600', color: colors.textMuted, textAlign: 'center' },
+  activeLabel: { color: colors.primary, fontWeight: '800' },
   underline: { position: 'absolute', bottom: 0, left: 6, right: 6, height: 3, borderRadius: 2, backgroundColor: colors.primary },
   searchBox: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginTop: 10, paddingLeft: 12, gap: 6, borderWidth: 1, borderColor: colors.border, borderRadius: 10 },
   input: { minWidth: 0, flex: 1, paddingVertical: 10, fontSize: 16, color: colors.text },

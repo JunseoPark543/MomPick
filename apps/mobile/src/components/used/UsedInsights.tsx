@@ -240,7 +240,7 @@ const s = StyleSheet.create({
   button: { alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: colors.border, minHeight: 44, paddingHorizontal: 12, backgroundColor: colors.surface },
   buttonText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   selected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  accent: { color: '#973843' }, primary: { backgroundColor: '#B33E4A', borderColor: '#B33E4A' }, white: { color: '#fff' }, dim: { opacity: 0.6 },
+  accent: { color: '#973843' }, primary: { backgroundColor: colors.primary, borderColor: colors.primary }, white: { color: '#fff' }, dim: { opacity: 0.6 },
   budget: { padding: 14, backgroundColor: colors.primarySoft, borderRadius: 13, gap: 6 },
   amount: { fontSize: 20, color: '#9F3440', fontWeight: '800' },
   arrow: { alignItems: 'center', marginVertical: -6 },
