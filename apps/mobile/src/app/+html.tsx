@@ -14,8 +14,8 @@ export default function RootHtml({ children }: PropsWithChildren) {
         <meta name="theme-color" content="#ED5D66" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="맘픽" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=black-logo" />
-        <link rel="manifest" href="/manifest.webmanifest?v=black-logo" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=original-color" />
+        <link rel="manifest" href="/manifest.webmanifest?v=original-color" />
         <ScrollViewStyleReset />
         <style>{`
           /* 브라우저 주소창이 열리고 닫혀도 실제 보이는 높이에 맞춘다. */
