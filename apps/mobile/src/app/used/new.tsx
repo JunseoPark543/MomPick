@@ -9,7 +9,7 @@ import AppTextInput from '@/components/AppTextInput';
 import CheckRow from '@/components/CheckRow';
 import FormScreen from '@/components/FormScreen';
 import SegmentedTabs from '@/components/SegmentedTabs';
-import { isCommercePreparing } from '@/constants/launch';
+import { isUsedPreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import {
@@ -26,7 +26,7 @@ import {
 import { supabase } from '@/lib/supabase';
 
 export default function NewUsedItemScreen() {
-  return isCommercePreparing ? <Redirect href="/used" /> : <NewUsedItemForm />;
+  return isUsedPreparing ? <Redirect href="/used" /> : <NewUsedItemForm />;
 }
 
 function NewUsedItemForm() {
@@ -108,7 +108,7 @@ function NewUsedItemForm() {
         ) : null}
         {images.map((uri, i) => (
           <View key={uri}>
-            <Image source={{ uri }} style={styles.photo} />
+            <Image source={{ uri }} alt={`선택한 상품 사진 ${i + 1}`} style={styles.photo} />
             {i === 0 ? <Text style={styles.coverLabel}>대표 사진</Text> : null}
             <Pressable
               accessibilityLabel="사진 빼기"

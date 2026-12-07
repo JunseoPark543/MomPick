@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
 import SegmentedTabs from '@/components/SegmentedTabs';
-import { isCommercePreparing } from '@/constants/launch';
+import { isUsedPreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { blockUser } from '@/lib/block';
@@ -33,7 +33,7 @@ import {
 } from '@/lib/used';
 
 export default function UsedItemScreen() {
-  return isCommercePreparing ? <Redirect href="/used" /> : <UsedItemDetail />;
+  return isUsedPreparing ? <Redirect href="/used" /> : <UsedItemDetail />;
 }
 
 function UsedItemDetail() {
@@ -118,7 +118,7 @@ function UsedItemDetail() {
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={(e) => setImageIndex(Math.round(e.nativeEvent.contentOffset.x / width))}>
           {item.image_paths.map((path) => (
-            <Image key={path} source={{ uri: usedImageUrl(path) }} style={{ width, height: width }} />
+            <Image key={path} source={{ uri: usedImageUrl(path) }} alt={`${item.title} 상품 사진`} style={{ width, height: width }} />
           ))}
         </ScrollView>
         {item.image_paths.length > 1 ? (
