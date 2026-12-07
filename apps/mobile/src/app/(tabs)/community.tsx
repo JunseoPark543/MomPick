@@ -20,6 +20,8 @@ import { useCommunityPosts } from '@/lib/useCommunityPosts';
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro bundles local images from a static require.
 const headerLogo = require('../../../assets/images/logo-header.png');
 
+const POSTS_BEFORE_HIGHLIGHTS = 5;
+
 const boards: { value: Feed; label: string }[] = [
   { value: 'all', label: '전체글 보기' },
   { value: 'local', label: '우리 동네' },
@@ -81,12 +83,6 @@ export default function CommunityScreen() {
     cohort: cohortTitle(childBirthMonth),
     best: '동네 인기글',
   };
-  const descriptions = {
-    all: '육아 고민부터 소소한 일상까지, 이웃과 나눠요.',
-    local: '가까운 이웃들이 남긴 질문과 이야기를 만나 보세요.',
-    cohort: '같은 달에 태어난 아이를 키우는 보호자들의 이야기예요.',
-    best: '이웃들의 공감을 받아 베스트로 선정된 글이에요.',
-  };
   const title = search ? `‘${search}’ 검색 결과` : category ? `${CATEGORY_LABELS[category]} 글` : titles[feed];
 
   function renderHighlights() {
@@ -105,7 +101,7 @@ export default function CommunityScreen() {
             {popularPosts.map(post => <PostCard key={post.id} post={post} />)}
           </View>
         )}
-        {posts.length > 3 && <Text accessibilityRole="header" style={[styles.sectionTitle, styles.latest]}>최신글 이어보기</Text>}
+        {posts.length > POSTS_BEFORE_HIGHLIGHTS && <Text accessibilityRole="header" style={[styles.sectionTitle, styles.latest]}>최신글 이어보기</Text>}
       </View>
     );
   }
@@ -152,13 +148,13 @@ export default function CommunityScreen() {
           renderItem={({ item, index }) => (
             <>
               <PostCard post={item} />
-              {overview && index === Math.min(2, posts.length - 1) && renderHighlights()}
+              {overview && index + 1 === Math.min(POSTS_BEFORE_HIGHLIGHTS, posts.length) && renderHighlights()}
             </>
           )}
           onEndReached={loadMore} onEndReachedThreshold={0.4}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
           ListHeaderComponent={
-            <CommunityIntro category={category} onCategory={next => { setCategory(next); scrollToStart(); }} title={title} description={descriptions[feed]} />
+            <CommunityIntro category={category} onCategory={next => { setCategory(next); scrollToStart(); }} title={title} />
           }
           ListEmptyComponent={
             loading ? <ActivityIndicator accessibilityLabel="글 불러오는 중" color={colors.primary} style={styles.spinner} /> :
@@ -182,7 +178,7 @@ export default function CommunityScreen() {
           accessibilityRole="button" accessibilityLabel="글쓰기"
           onPress={() => requireLogin(() => router.push({ pathname: '/post/write', params: { board: feed === 'cohort' ? 'cohort' : 'local' } }))}
           style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}>
-          <Ionicons name="add" size={30} color={colors.surface} />
+          <Ionicons name="add" size={26} color={colors.surface} />
         </Pressable>
       </View>
     </View>
@@ -201,21 +197,21 @@ const styles = StyleSheet.create({
   header: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   brand: { width: 44, height: 28 },
-  headerTitle: { color: colors.text, fontSize: 19, fontWeight: '700' },
+  headerTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
   boardBar: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  boards: { paddingHorizontal: 24, gap: 24 },
-  board: { minHeight: 46, alignItems: 'center', justifyContent: 'center' },
-  boardLabel: { fontSize: 16, fontWeight: '500', color: '#796D67' },
+  boards: { paddingHorizontal: 18, gap: 20 },
+  board: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  boardLabel: { fontSize: 15, fontWeight: '500', color: '#796D67' },
   boardSelected: { color: colors.text, fontWeight: '800' },
   underline: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, borderRadius: 2, backgroundColor: colors.primary },
-  searchBox: { marginHorizontal: 24, paddingLeft: 12, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 9, borderWidth: 1, borderColor: colors.border },
+  searchBox: { marginHorizontal: 18, paddingLeft: 12, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 9, borderWidth: 1, borderColor: colors.border },
   input: { minWidth: 0, flex: 1, paddingVertical: 9, fontSize: 16, color: colors.text },
   searchSubmit: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
   list: { flex: 1 },
   listContent: { paddingBottom: 84 },
-  sectionHeading: { marginHorizontal: 24, marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: 20, lineHeight: 27, fontWeight: '800', color: colors.text },
-  latest: { marginHorizontal: 24, marginTop: 22, marginBottom: 4 },
+  sectionHeading: { marginHorizontal: 18, marginTop: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionTitle: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: colors.text },
+  latest: { marginHorizontal: 18, marginTop: 14, marginBottom: 2 },
   more: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3 },
   moreText: { fontSize: 14, fontWeight: '600', color: '#A33C46' },
   spinner: { marginVertical: 36 },
@@ -223,7 +219,7 @@ const styles = StyleSheet.create({
   feedback: { alignItems: 'center', margin: 24 },
   feedbackText: { color: colors.text, fontSize: 15, textAlign: 'center' },
   fab: {
-    position: 'absolute', right: 20, bottom: 18, width: 52, height: 52, borderRadius: 26,
+    position: 'absolute', right: 14, bottom: 12, width: 44, height: 44, borderRadius: 22,
     backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
     boxShadow: '0 3px 12px rgba(124, 54, 64, 0.23)',
   },

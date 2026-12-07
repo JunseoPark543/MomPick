@@ -2,7 +2,7 @@ import { FACT_CHECK_LABELS } from '@mompick/shared';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontSize } from '@/constants/theme';
+import { colors } from '@/constants/theme';
 import { CATEGORY_LABELS, type Post } from '@/lib/posts';
 import { timeAgo } from '@/lib/time';
 
@@ -23,11 +23,8 @@ export default function PostCard({ post }: Props) {
           {post.best_at ? <Text style={styles.best}>베스트 · </Text> : null}
           {post.title}
         </Text>
-        <Text style={styles.byline} numberOfLines={1}>
-          {nickname} · {post.neighborhood.dong}
-        </Text>
         <Text style={styles.details}>
-          {timeAgo(post.created_at)} · {CATEGORY_LABELS[post.category]}
+          {nickname} · {post.neighborhood.dong} · {timeAgo(post.created_at)} · {CATEGORY_LABELS[post.category]}
           {post.like_count > 0 ? ` · 좋아요 ${post.like_count}` : ''}
           {post.fact_check_status ? (
             <Text style={post.fact_check_status === 'checked' ? styles.checked : styles.caution}>
@@ -49,11 +46,11 @@ export default function PostCard({ post }: Props) {
 const styles = StyleSheet.create({
   row: {
     backgroundColor: colors.surface,
-    marginHorizontal: 24,
-    paddingVertical: 17,
+    marginHorizontal: 18,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
@@ -63,11 +60,11 @@ const styles = StyleSheet.create({
   copy: {
     flex: 1,
     minWidth: 0,
-    gap: 4,
+    gap: 3,
   },
   title: {
-    fontSize: fontSize.body,
-    lineHeight: 24,
+    fontSize: 16,
+    lineHeight: 22,
     fontWeight: '500',
     color: colors.text,
   },
@@ -75,15 +72,10 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: '800',
   },
-  byline: {
-    color: colors.textMuted,
-    fontSize: fontSize.caption,
-    lineHeight: 20,
-  },
   details: {
     fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
+    lineHeight: 18,
+    color: '#796D67',
   },
   checked: {
     fontWeight: '600',
@@ -94,9 +86,9 @@ const styles = StyleSheet.create({
     color: '#9A5B00',
   },
   comments: {
-    minWidth: 38,
-    paddingHorizontal: 9,
-    height: 27,
+    minWidth: 32,
+    paddingHorizontal: 7,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 9,
@@ -117,8 +109,8 @@ const styles = StyleSheet.create({
   },
   count: {
     color: colors.textMuted,
-    fontSize: fontSize.caption,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
     fontVariant: ['tabular-nums'],
   },
 });

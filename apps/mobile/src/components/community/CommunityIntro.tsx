@@ -17,10 +17,9 @@ type IntroProps = {
   category: Category | null;
   onCategory: (value: Category | null) => void;
   title: string;
-  description: string;
 };
 
-export function CommunityIntro({ category, onCategory, title, description }: IntroProps) {
+export function CommunityIntro({ category, onCategory, title }: IntroProps) {
   const [guideOpen, setGuideOpen] = useState(false);
   return (
     <View>
@@ -59,7 +58,6 @@ export function CommunityIntro({ category, onCategory, title, description }: Int
       </View>
       <View style={styles.intro}>
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-        <Text style={styles.description}>{description}</Text>
       </View>
     </View>
   );
@@ -92,23 +90,22 @@ export function GradeBanner() {
 
 const styles = StyleSheet.create({
   accent: { color: '#A33C46' },
-  chips: { paddingHorizontal: 24, paddingVertical: 12, gap: 8, alignItems: 'center' },
+  chips: { paddingHorizontal: 18, paddingVertical: 6, gap: 6, alignItems: 'center' },
   chip: {
-    minHeight: 36, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center',
-    gap: 5, borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.surface,
+    minHeight: 34, paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center',
+    gap: 4, borderWidth: 1, borderColor: colors.border, borderRadius: 17, backgroundColor: colors.surface,
   },
   chipActive: { backgroundColor: colors.primarySoft, borderColor: '#F2BBC0' },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
-  guide: { marginHorizontal: 24, borderWidth: 1, borderColor: '#F3D9DC', backgroundColor: '#FFF7F7', borderRadius: 9 },
-  guideButton: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14 },
+  guide: { marginHorizontal: 18, borderWidth: 1, borderColor: '#F3D9DC', backgroundColor: '#FFF7F7', borderRadius: 9 },
+  guideButton: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
   guideBadge: { color: '#923740', backgroundColor: '#FADBE0', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, fontSize: 12, fontWeight: '700', overflow: 'hidden' },
   guideTitle: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
   guideBody: { paddingHorizontal: 14, paddingBottom: 14, lineHeight: 22, fontSize: 14, color: colors.text },
-  intro: { paddingHorizontal: 24, paddingTop: 23, paddingBottom: 4, gap: 5 },
-  title: { fontSize: 22, fontWeight: '800', lineHeight: 29, color: colors.text },
-  description: { fontSize: 14, lineHeight: 21, color: '#796D67' },
+  intro: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 2 },
+  title: { fontSize: 18, fontWeight: '800', lineHeight: 24, color: colors.text },
   banner: {
-    marginVertical: 8, paddingVertical: 18, paddingHorizontal: 24, minHeight: 96,
+    marginVertical: 6, paddingVertical: 10, paddingHorizontal: 18, minHeight: 74,
     flexDirection: 'row', alignItems: 'center', gap: 10, overflow: 'hidden', backgroundColor: colors.primarySoft,
   },
   pressed: { opacity: 0.8 },
