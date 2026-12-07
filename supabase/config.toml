@@ -9,8 +9,8 @@ project_id = "mompick"
 verify_jwt = false
 
 [functions.analyze-used-photo]
-# 함수 안에서 Auth 서버로 현재 사용자의 액세스 토큰을 검증한다.
-verify_jwt = false
+# 플랫폼과 함수에서 각각 로그인 토큰을 확인한다.
+verify_jwt = true
 
 [api]
 enabled = true

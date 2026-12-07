@@ -29,11 +29,11 @@ function session(url: URL, init: RequestInit) {
   return Response.json({ id: "signed-in-buyer", is_anonymous: false });
 }
 function reserve(url: URL, init: RequestInit) {
-  equal(url.href, "https://local.invalid/rest/v1/rpc/reserve_used_photo_analysis");
+  equal(url.href, "https://local.invalid/rest/v1/rpc/reserve_used_photo_analysis_status");
   equal(new Headers(init.headers).get("authorization"), "Bearer test-session");
   equal(init.method, "POST");
   equal(init.body, "{}");
-  return Response.json(true);
+  return Response.json("ok");
 }
 function candidate(fields: unknown) {
   return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(fields) }] } }] });
@@ -81,7 +81,8 @@ Deno.test("only size-limited base64 JPEG bodies reserve a slot", async () => {
 
 Deno.test("quota denial and service errors stop before the provider; provider errors remain private", async () => {
   for (const [response, expected] of [
-    [Response.json(false), 429], [Response.json(null), 503], [new Response(null, { status: 503 }), 503],
+    [Response.json("daily_limit"), 429], [Response.json("unavailable"), 503],
+    [Response.json(null), 503], [new Response(null, { status: 503 }), 503],
   ] as const) {
     equal((await handlePhotoAnalysis(request(), config, backend([session, () => response]))).status, expected);
   }

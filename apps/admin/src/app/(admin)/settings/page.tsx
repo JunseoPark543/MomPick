@@ -1,7 +1,7 @@
 "use client";
 
 import { COUPON_KIND_LABELS, FUNDED_BY_LABELS, label, type Json } from "@mompick/shared";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Badge, Button, Card, ErrorText, Loading, PageTitle } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
@@ -27,6 +27,8 @@ type Data = { settings: Setting[]; grades: Grade[]; coupons: Coupon[] };
 export default function SettingsPage() {
   const [actionError, setActionError] = useState("");
   const [saved, setSaved] = useState("");
+  const [togglingPhoto, setTogglingPhoto] = useState(false);
+  const togglePending = useRef(false);
   const { data, error, loading, reload } = useLoad<Data>(async () => {
     const sb = supabase();
     const [settings, grades, coupons] = await Promise.all([
@@ -49,6 +51,29 @@ export default function SettingsPage() {
     reload();
   }
 
+  async function togglePhotoAnalysis(enabled: boolean) {
+    if (togglePending.current) return;
+    togglePending.current = true;
+    setTogglingPhoto(true);
+    setActionError("");
+    setSaved("");
+    try {
+      const { data: updated, error: updateError } = await supabase().from("app_settings")
+        .update({ value: !enabled }).eq("key", "used_photo_analysis_enabled")
+        .eq("value", enabled).select("value").maybeSingle();
+      if (updateError) throw updateError;
+      if (!updated) throw new Error("설정이 변경됐거나 관리자 권한을 확인할 수 없어요. 다시 불러와 주세요.");
+      setSaved(`중고 사진 AI 분석을 ${enabled ? "껐어요" : "켰어요"}.`);
+      reload();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "사진 분석 설정을 저장하지 못했어요.");
+      reload();
+    } finally {
+      togglePending.current = false;
+      setTogglingPhoto(false);
+    }
+  }
+
   function parseJson(text: string): NonNullable<Json> | undefined {
     try {
       const value = JSON.parse(text) as Json;
@@ -63,6 +88,10 @@ export default function SettingsPage() {
     }
   }
 
+  const photoSetting = data?.settings.find((item) => item.key === "used_photo_analysis_enabled");
+  const photoEnabled = photoSetting?.value === true;
+  const photoAvailable = typeof photoSetting?.value === "boolean";
+
   return (
     <>
       <PageTitle title="운영 설정" description="바꾸면 앱에 바로 반영되고, 누가 언제 바꿨는지 작업 기록에 남아요." />
@@ -73,9 +102,27 @@ export default function SettingsPage() {
       {data ? (
         <div className="space-y-8">
           <section>
+            <h2 className="mb-3 text-lg font-bold">중고 사진 AI 분석</h2>
+            <Card className="flex flex-wrap items-center gap-3 !p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">사진으로 상품 정보 제안</p>
+                  <p className="mt-1 text-sm text-muted">회원이 선택한 사진을 Google Gemini로 분석해요. 끄면 새 분석 요청이 중단돼요.</p>
+                </div>
+                <Badge tone={photoAvailable ? (photoEnabled ? "green" : "gray") : "red"}>
+                  {photoAvailable ? (photoEnabled ? "사용 중" : "꺼짐") : "설정 확인 필요"}
+                </Badge>
+                <Button role="switch" aria-label="중고 사진 AI 분석" aria-checked={photoEnabled}
+                  disabled={!photoAvailable || togglingPhoto || loading}
+                  variant={photoEnabled ? "secondary" : "primary"}
+                  onClick={() => { void togglePhotoAnalysis(photoEnabled); }}>
+                  {togglingPhoto ? "변경 중…" : photoEnabled ? "끄기" : "켜기"}
+                </Button>
+            </Card>
+          </section>
+          <section>
             <h2 className="mb-3 text-lg font-bold">설정값</h2>
             <div className="space-y-2">
-              {data.settings.map((s) => (
+              {data.settings.filter((s) => s.key !== "used_photo_analysis_enabled").map((s) => (
                 <SettingRow
                   key={s.key}
                   setting={s}

@@ -162,14 +162,14 @@ export async function handlePhotoAnalysis(request: Request, config: PhotoConfig,
     if (!account?.id || account.is_anonymous) throw new PhotoError("auth_required");
 
     const image = await readPhoto(request);
-    const reserved = await fetcher(`${config.supabaseUrl}/rest/v1/rpc/reserve_used_photo_analysis`, {
+    const reserved = await fetcher(`${config.supabaseUrl}/rest/v1/rpc/reserve_used_photo_analysis_status`, {
       method: "POST", headers: { ...headers, "content-type": "application/json" }, body: "{}",
       redirect: "error", signal: AbortSignal.timeout(8000),
     });
     if (!reserved.ok) throw new PhotoError("unavailable");
     const granted: unknown = await reserved.json();
-    if (granted === false) throw new PhotoError("daily_limit");
-    if (granted !== true) throw new PhotoError("unavailable");
+    if (granted === "daily_limit") throw new PhotoError("daily_limit");
+    if (granted !== "ok") throw new PhotoError("unavailable");
 
     const start = Date.now();
     const metric: AnalysisMetric = { ok: false, latency: 0 };
