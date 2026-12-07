@@ -45,10 +45,12 @@ export type Feed = 'local' | 'all' | 'cohort' | 'best';
 export type FeedFilter = {
   sigungu: string | null;
   cohortMonth: string | null;
+  category?: Category | null;
+  search?: string;
 };
 
 // 동네 탭의 글 목록 한 쪽(page)을 불러온다
-export async function fetchFeed(feed: Feed, filter: FeedFilter, from: number, pageSize: number) {
+export async function fetchFeed(feed: Feed, filter: FeedFilter, from: number, pageSize: number, signal?: AbortSignal) {
   let query = supabase.from('posts').select(POST_COLUMNS);
 
   if (feed === 'local') {
@@ -64,8 +66,17 @@ export async function fetchFeed(feed: Feed, filter: FeedFilter, from: number, pa
       .or(`board.eq.local,cohort_month.eq.${filter.cohortMonth ?? '1900-01-01'}`);
   }
 
+  if (filter.category) query = query.eq('category', filter.category);
+  const search = filter.search?.trim();
+  if (search) {
+    // PostgreSQL의 ***= 접두사는 뒤의 모든 문자를 일반 텍스트로 찾는다.
+    query = query.regexIMatch('title', `***=${search}`);
+  }
+  if (signal) query = query.abortSignal(signal);
+
   return query
     .order(feed === 'best' ? 'best_at' : 'created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(from, from + pageSize - 1)
     .returns<Post[]>();
 }
