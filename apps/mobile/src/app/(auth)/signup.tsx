@@ -62,6 +62,7 @@ export default function SignupScreen() {
 
   return (
     <FormScreen>
+      <Text style={styles.intro}>맘픽과 함께 동네 육아 이야기를 나눠요.</Text>
       <AppTextInput
         label="이메일"
         value={email}
@@ -120,11 +121,25 @@ export default function SignupScreen() {
       {infoMessage ? <Text style={styles.info}>{infoMessage}</Text> : null}
 
       <AppButton title="가입하기" onPress={handleSignup} loading={loading} />
+      <View style={styles.loginSection}>
+        <Text style={styles.intro}>이미 맘픽 계정이 있나요?</Text>
+        <AppButton title="로그인하기" variant="text" onPress={() => router.replace('/login')} />
+      </View>
     </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  intro: {
+    fontSize: fontSize.body,
+    color: colors.textMuted,
+    lineHeight: 25,
+  },
+  loginSection: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: 20,
+  },
   checks: {
     gap: 4,
     paddingVertical: 4,

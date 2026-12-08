@@ -1,10 +1,11 @@
 import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { preventWebOverscroll } from '@/lib/preventWebOverscroll';
 import { ProfileProvider, useProfile } from '@/lib/profile';
 import { clearUsedListingDraft } from '@/lib/usedListingDraft';
 import { recordBuyerWebVisit } from '@/lib/webActivity';
@@ -13,6 +14,10 @@ import { recordBuyerWebVisit } from '@/lib/webActivity';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS === 'web') return preventWebOverscroll();
+  }, []);
+
   useEffect(() => {
     void recordBuyerWebVisit().catch(() => {});
   }, []);
@@ -31,6 +36,24 @@ function RootNavigator() {
   const { session, isLoading: authLoading } = useAuth();
   const { isOnboarded, isLoading: profileLoading } = useProfile();
   useEffect(() => () => clearUsedListingDraft(), [session?.user.id]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || authLoading || profileLoading) return;
+    const startup = document.getElementById('mompik-startup');
+    if (!startup) return;
+
+    let removalTimer: ReturnType<typeof setTimeout> | undefined;
+    const visibleTimer = setTimeout(() => {
+      startup.setAttribute('data-ready', 'true');
+      startup.setAttribute('aria-hidden', 'true');
+      removalTimer = setTimeout(() => startup.remove(), 200);
+    }, 600);
+
+    return () => {
+      clearTimeout(visibleTimer);
+      if (removalTimer) clearTimeout(removalTimer);
+    };
+  }, [authLoading, profileLoading]);
 
   // 웹에서 상세 주소를 직접 열면 로그인 정보와 프로필이 서로 다른 시점에 복원된다.
   // 그 사이에는 온보딩 여부를 아직 알 수 없으므로 Stack.Protected가 현재 상세 화면을

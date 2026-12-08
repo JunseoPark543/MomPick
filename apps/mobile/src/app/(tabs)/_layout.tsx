@@ -27,8 +27,8 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          // 웹 기본 높이(49px)에서는 큰 메뉴 글자가 잘릴 수 있다.
-          ...(Platform.OS === 'web' ? { height: 60 } : {}),
+          // 홈 화면의 하단 표시줄과 메뉴 글자 사이에 여백을 둔다.
+          ...(Platform.OS === 'web' ? { height: 72, paddingBottom: 12 } : {}),
         },
         // 각 탭 화면이 위쪽 제목줄(TopBar)을 직접 그린다
         headerShown: false,

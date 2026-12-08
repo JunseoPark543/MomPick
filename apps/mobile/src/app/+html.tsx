@@ -16,8 +16,17 @@ export default function RootHtml({ children }: PropsWithChildren) {
         <meta name="apple-mobile-web-app-title" content="맘픽" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=original-color" />
         <link rel="manifest" href="/manifest.webmanifest?v=original-color" />
+        <link rel="preload" href="/logo-splash.png" as="image" />
         <ScrollViewStyleReset />
         <style>{`
+          /* 화면 끝에서 브라우저 전체가 당겨지지 않게 한다. */
+          html, body, #root {
+            overscroll-behavior-y: none;
+          }
+          /* React Native Web의 세로 ScrollView·FlatList에만 적용한다. */
+          #root .r-1rnoaur {
+            overscroll-behavior-y: none;
+          }
           /* 브라우저 주소창이 열리고 닫혀도 실제 보이는 높이에 맞춘다. */
           #root {
             box-sizing: border-box;
@@ -25,10 +34,42 @@ export default function RootHtml({ children }: PropsWithChildren) {
             padding-bottom: env(safe-area-inset-bottom, 0px);
             background-color: #fff;
           }
+          #mompik-startup {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fff;
+            animation: mompik-startup-timeout 10s linear forwards;
+          }
+          #mompik-startup img {
+            display: block;
+            width: min(46vw, 180px);
+            height: auto;
+          }
+          #mompik-startup[data-ready='true'] {
+            animation: none;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 180ms ease, visibility 0s linear 180ms;
+          }
+          @keyframes mompik-startup-timeout {
+            0%, 98% { opacity: 1; visibility: visible; }
+            100% { opacity: 0; visibility: hidden; pointer-events: none; }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            #mompik-startup[data-ready='true'] { transition: none; }
+          }
         `}</style>
         {headNodes}
       </head>
       <body {...bodyAttributes}>
+        <div id="mompik-startup" role="status" aria-label="맘픽을 여는 중">
+          <img src="/logo-splash.png" width={360} height={202} alt="" />
+        </div>
         {children}
         {bodyNodes}
       </body>

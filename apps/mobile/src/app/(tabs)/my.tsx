@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { Link, router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState, type ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
+import EmailLogin from '@/components/auth/EmailLogin';
 import GradeCard from '@/components/GradeCard';
 import TopBar from '@/components/TopBar';
 import { colors, fontSize } from '@/constants/theme';
@@ -34,8 +35,18 @@ export default function MyScreen() {
     <View style={styles.container}>
       <TopBar>
         <Text style={styles.heading}>마이</Text>
+        <View style={styles.headerSpacer} />
+        <Link href="https://mompik.com/partners" target="_blank" rel="noopener noreferrer" style={styles.partnerLink}>
+          <Text style={styles.partnerPrompt}>사업자이신가요? </Text>
+          <Text style={styles.partnerAction}>입점 안내</Text>
+        </Link>
       </TopBar>
-      <ScrollView contentContainerStyle={styles.content}>{session ? <MemberView /> : <GuestView />}</ScrollView>
+      <ScrollView
+        style={!session ? styles.guestScroll : undefined}
+        contentContainerStyle={[styles.content, !session && styles.guestContent]}
+        keyboardShouldPersistTaps="handled">
+        {session ? <MemberView /> : <GuestView />}
+      </ScrollView>
     </View>
   );
 }
@@ -43,19 +54,15 @@ export default function MyScreen() {
 function GuestView() {
   return (
     <>
-      <View style={styles.card}>
-        <Text style={styles.guestTitle}>맘픽에 오신 걸 환영해요</Text>
-        <Text style={styles.guestText}>
-          로그인하면 동네 엄마들과 글·댓글을 나누고{'\n'}특가와 등급 혜택을 받을 수 있어요.
-        </Text>
-        <AppButton title="로그인" onPress={() => router.push('/login')} />
-        <AppButton title="처음이신가요? 회원가입" variant="text" onPress={() => router.push('/signup')} />
+      <EmailLogin />
+      <View style={styles.legalLinks}>
+        <Link href={{ pathname: '/legal/[doc]', params: { doc: 'terms' } }} style={styles.legalLink}>
+          이용약관
+        </Link>
+        <Link href={{ pathname: '/legal/[doc]', params: { doc: 'privacy' } }} style={styles.legalLink}>
+          개인정보처리방침
+        </Link>
       </View>
-      <AppButton
-        title="이용약관 · 개인정보처리방침"
-        variant="text"
-        onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'privacy' } })}
-      />
     </>
   );
 }
@@ -138,9 +145,37 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: colors.text,
   },
+  headerSpacer: {
+    flex: 1,
+  },
+  partnerLink: {
+    fontSize: 13,
+    paddingVertical: 10,
+  },
+  partnerPrompt: {
+    color: colors.textMuted,
+  },
+  partnerAction: {
+    color: colors.text,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
   content: {
     padding: 16,
     gap: 16,
+  },
+  guestScroll: {
+    backgroundColor: colors.surface,
+  },
+  guestContent: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 32,
+    paddingBottom: 32,
+    gap: 32,
   },
   card: {
     backgroundColor: colors.surface,
@@ -148,16 +183,16 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 12,
   },
-  guestTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.text,
+  legalLinks: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 24,
   },
-  guestText: {
-    fontSize: fontSize.body,
+  legalLink: {
+    fontSize: fontSize.caption,
     color: colors.textMuted,
-    lineHeight: 26,
-    marginBottom: 8,
+    paddingVertical: 8,
   },
   profileRow: {
     flexDirection: 'row',
