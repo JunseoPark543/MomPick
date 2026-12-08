@@ -11,17 +11,22 @@ export default function RootHtml({ children }: PropsWithChildren) {
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
         <meta name="application-name" content="맘픽" />
-        <meta name="theme-color" content="#ED5D66" />
+        <meta name="theme-color" content="#FFFFFF" />
+        <meta name="color-scheme" content="light" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="맘픽" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=original-color" />
-        <link rel="manifest" href="/manifest.webmanifest?v=original-color" />
+        <link rel="manifest" href="/manifest.webmanifest?v=white-splash" />
         <link rel="preload" href="/logo-splash.png" as="image" />
         <ScrollViewStyleReset />
         <style>{`
           /* 화면 끝에서 브라우저 전체가 당겨지지 않게 한다. */
           html, body, #root {
             overscroll-behavior-y: none;
+          }
+          html, body {
+            background-color: #fff;
           }
           /* React Native Web의 세로 ScrollView·FlatList에만 적용한다. */
           #root .r-1rnoaur {
@@ -50,7 +55,7 @@ export default function RootHtml({ children }: PropsWithChildren) {
             height: auto;
           }
           #mompik-startup[data-ready='true'] {
-            animation: mompik-startup-fade 400ms ease-out forwards;
+            animation: mompik-startup-fade 650ms ease-out forwards;
             pointer-events: none;
           }
           @keyframes mompik-startup-fade {

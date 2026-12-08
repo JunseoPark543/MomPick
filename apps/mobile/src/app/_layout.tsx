@@ -59,8 +59,8 @@ function RootNavigator() {
       startup.setAttribute('data-ready', 'true');
       startup.setAttribute('aria-hidden', 'true');
       // 애니메이션 종료 이벤트가 오지 않아도 화면을 가리지 않도록 한다.
-      removalTimer = setTimeout(() => startup.remove(), 800);
-    }, 700);
+      removalTimer = setTimeout(() => startup.remove(), 1100);
+    }, 1800);
 
     return () => {
       clearTimeout(visibleTimer);
