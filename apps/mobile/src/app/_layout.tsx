@@ -42,16 +42,31 @@ function RootNavigator() {
     const startup = document.getElementById('mompik-startup');
     if (!startup) return;
 
+    let fading = false;
     let removalTimer: ReturnType<typeof setTimeout> | undefined;
+    const onFadeEnd = (event: AnimationEvent) => {
+      if (event.target === startup && event.animationName === 'mompik-startup-fade') startup.remove();
+    };
+    startup.addEventListener('animationend', onFadeEnd);
+
     const visibleTimer = setTimeout(() => {
+      // 시작 화면이 이미 시간 초과로 숨겨진 경우 다시 보이지 않게 한다.
+      if (window.getComputedStyle(startup).visibility === 'hidden') {
+        startup.remove();
+        return;
+      }
+      fading = true;
       startup.setAttribute('data-ready', 'true');
       startup.setAttribute('aria-hidden', 'true');
-      removalTimer = setTimeout(() => startup.remove(), 200);
-    }, 600);
+      // 애니메이션 종료 이벤트가 오지 않아도 화면을 가리지 않도록 한다.
+      removalTimer = setTimeout(() => startup.remove(), 800);
+    }, 700);
 
     return () => {
       clearTimeout(visibleTimer);
       if (removalTimer) clearTimeout(removalTimer);
+      startup.removeEventListener('animationend', onFadeEnd);
+      if (fading) startup.remove();
     };
   }, [authLoading, profileLoading]);
 

@@ -50,18 +50,19 @@ export default function RootHtml({ children }: PropsWithChildren) {
             height: auto;
           }
           #mompik-startup[data-ready='true'] {
-            animation: none;
-            opacity: 0;
-            visibility: hidden;
+            animation: mompik-startup-fade 400ms ease-out forwards;
             pointer-events: none;
-            transition: opacity 180ms ease, visibility 0s linear 180ms;
+          }
+          @keyframes mompik-startup-fade {
+            from { opacity: 1; visibility: visible; }
+            to { opacity: 0; visibility: hidden; }
           }
           @keyframes mompik-startup-timeout {
-            0%, 98% { opacity: 1; visibility: visible; }
+            0%, 96% { opacity: 1; visibility: visible; }
             100% { opacity: 0; visibility: hidden; pointer-events: none; }
           }
           @media (prefers-reduced-motion: reduce) {
-            #mompik-startup[data-ready='true'] { transition: none; }
+            #mompik-startup[data-ready='true'] { animation-duration: 1ms; }
           }
         `}</style>
         {headNodes}
