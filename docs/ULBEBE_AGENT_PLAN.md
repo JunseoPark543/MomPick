@@ -27,6 +27,8 @@
 
 ## 로컬 실행 준비 (운영 DB에 적용하지 않음)
 
+사용자는 C: 여유 공간이 부족하므로 맘픽 관련 대용량 데이터를 E:에 두기를 원한다. Windows 재시작 후 Docker Desktop의 **Settings → Resources → Advanced → Disk image location**을 `E:\mompick\local-data\docker`로 지정하고 실제 설정 및 위치를 확인한다. 이 위치는 Docker 전체에 적용된다. 이 확인 전에는 Docker 이미지 다운로드나 Supabase 시작을 하지 않는다. `local-data/.gitignore`는 Docker 데이터를 Git에서 제외한다. npm 프로젝트 캐시는 각 실행 위치의 `node_modules/.cache/npm`에 저장되어 E:에 남는다. Docker 프로그램과 Windows의 일부 시스템·설정 파일은 C:에 있을 수 있다.
+
 Docker Desktop과 WSL 2가 정상 실행된 뒤 저장소 최상위에서 `npx supabase start`로 별도의 로컬 Supabase를 시작한다. 이 작업은 이 PC의 로컬 DB에 마이그레이션을 적용한다. 테스트 계정과 동네·아이 월령을 별도로 설정해야 한다. 로컬 DB 실행 및 마이그레이션 검증 전에는 완성으로 간주하지 않는다.
 
 `supabase/functions/.env.local`을 개인 PC에서만 만들고 다음 값을 넣는다. 키를 문서나 Git에 기록하지 않는다. Google에 대화 텍스트가 전달되며 API 사용 요금이 발생할 수 있다.
