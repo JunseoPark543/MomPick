@@ -759,6 +759,7 @@ export type Database = {
       }
       posts: {
         Row: {
+          agent_request_id: string | null
           author_id: string
           best_at: string | null
           board: string
@@ -777,6 +778,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agent_request_id?: string | null
           author_id?: string
           best_at?: string | null
           board: string
@@ -794,6 +796,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          agent_request_id?: string | null
           author_id?: string
           best_at?: string | null
           board?: string
@@ -1269,6 +1272,7 @@ export type Database = {
       }
       used_items: {
         Row: {
+          agent_request_id: string | null
           buyer_id: string | null
           category: string
           chat_count: number
@@ -1297,6 +1301,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agent_request_id?: string | null
           buyer_id?: string | null
           category: string
           chat_count?: number
@@ -1324,6 +1329,7 @@ export type Database = {
           usage_period?: string | null
         }
         Update: {
+          agent_request_id?: string | null
           buyer_id?: string | null
           category?: string
           chat_count?: number

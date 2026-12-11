@@ -12,6 +12,9 @@ verify_jwt = false
 # 플랫폼과 함수에서 각각 로그인 토큰을 확인한다.
 verify_jwt = true
 
+[functions.ulbebe-agent]
+verify_jwt = true
+
 [api]
 enabled = true
 # Port to use for the API URL.
