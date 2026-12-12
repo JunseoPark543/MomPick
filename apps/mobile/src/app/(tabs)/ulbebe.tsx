@@ -8,8 +8,10 @@ import TopBar from '@/components/TopBar';
 import { colors } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { askUlbebe, localAgentAvailable, publishUlbebeAction, type ChatMessage } from '@/lib/ulbebeAgent';
+import { prepareProductPhoto } from '@/lib/usedPhotoAnalysis';
 
 type DisplayMessage = ChatMessage & { link?: { type: 'community' | 'used'; id: string } };
+type ProductPhoto = { uri: string; imageBase64: string };
 
 export default function UlbebeScreen() {
   const { session, isLoading } = useAuth();
@@ -24,7 +26,7 @@ function UlbebeChat({ loggedIn, isLoading }: { loggedIn: boolean; isLoading: boo
   const [messages, setMessages] = useState<DisplayMessage[]>([{ role: 'assistant', text: '안녕하세요! 동네 글을 쓰거나 중고 물품을 등록할 때 도와드릴게요.' }]);
   const [context, setContext] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<ProductPhoto | null>(null);
   const [busy, setBusy] = useState(false);
   const [publicationUncertain, setPublicationUncertain] = useState(false);
   const sending = useRef(false);
@@ -34,8 +36,24 @@ function UlbebeChat({ loggedIn, isLoading }: { loggedIn: boolean; isLoading: boo
 
   async function pickPhoto() {
     if (busy) return;
-    const selected = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    if (!selected.canceled && selected.assets[0]) setPhoto(selected.assets[0].uri);
+    setBusy(true);
+    try {
+      const selected = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+      if (selected.canceled || !selected.assets[0]) return;
+      if (photo) {
+        setPhoto(null);
+        setContext([]);
+      }
+      const uri = selected.assets[0].uri;
+      const imageBase64 = await prepareProductPhoto(uri);
+      if (!mounted.current) return;
+      setPhoto({ uri, imageBase64 });
+      if (photo) setMessages((items) => [...items, { role: 'assistant', text: '새 사진을 기준으로 다시 도와드릴게요. 가격과 상태를 알려주세요.' }]);
+    } catch {
+      if (mounted.current) setMessages((items) => [...items, { role: 'assistant', text: '사진을 준비하지 못했어요. 물품이 잘 보이는 다른 사진을 선택해 주세요.' }]);
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
   }
 
   async function send() {
@@ -47,13 +65,13 @@ function UlbebeChat({ loggedIn, isLoading }: { loggedIn: boolean; isLoading: boo
     const next: ChatMessage[] = [...context, { role: 'user', text }];
     setMessages((items) => [...items, { role: 'user', text }]);
     try {
-      const result = await askUlbebe(next, !!photo);
+      const result = await askUlbebe(next, photo?.imageBase64 ?? null);
       if (!mounted.current) return;
       if (result.action) {
         if (!globalThis.crypto?.randomUUID) throw new Error('안전한 등록 요청을 만들지 못했어요.');
         let posted;
         try {
-          posted = await publishUlbebeAction(result.action, photo, globalThis.crypto.randomUUID());
+          posted = await publishUlbebeAction(result.action, photo?.uri ?? null, globalThis.crypto.randomUUID());
         } catch (error) {
           if (mounted.current) setPublicationUncertain(true);
           throw error;
@@ -85,7 +103,7 @@ function UlbebeChat({ loggedIn, isLoading }: { loggedIn: boolean; isLoading: boo
       <Pressable accessibilityRole="button" style={styles.loginButton} onPress={() => router.push('/login')}><Text style={styles.loginButtonText}>로그인하기</Text></Pressable>
     </View> : <>
       <ScrollView ref={scroll} style={styles.messages} contentContainerStyle={styles.messagesContent} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
-        <Text style={styles.privacy}>대화 내용은 답변을 위해 Google Gemini에 전달돼요. 사진은 글을 등록할 때만 사용해요. 아이 실명이나 건강 정보는 입력하지 말아 주세요.</Text>
+        <Text style={styles.privacy}>대화와 물품 사진은 답변과 글 작성을 위해 Google Gemini에 전달돼요. 아이 이름·건강 정보는 입력하지 말고, 사람이나 개인정보가 나오지 않은 물품 사진만 골라 주세요.</Text>
         {messages.map((message, index) => <View key={index} style={[styles.bubble, message.role === 'user' ? styles.userBubble : styles.assistantBubble]}>
           <Text style={message.role === 'user' ? styles.userText : styles.assistantText}>{message.text}</Text>
           {message.link && <Pressable accessibilityRole="link" onPress={() => message.link?.type === 'community'
@@ -94,7 +112,7 @@ function UlbebeChat({ loggedIn, isLoading }: { loggedIn: boolean; isLoading: boo
         </View>)}
         {busy && <Text style={styles.privacy}>울베베가 처리하고 있어요…</Text>}
       </ScrollView>
-      {photo && <View style={styles.photoRow}><Image source={{ uri: photo }} style={styles.photo} alt="첨부한 물품 사진" accessibilityLabel="첨부한 물품 사진" /><Text style={styles.photoLabel}>중고 물품 사진</Text><Pressable onPress={() => setPhoto(null)} accessibilityRole="button" accessibilityLabel="사진 제거"><Ionicons name="close-circle" size={25} color={colors.textMuted} /></Pressable></View>}
+      {photo && <View style={styles.photoRow}><Image source={{ uri: photo.uri }} style={styles.photo} alt="첨부한 물품 사진" accessibilityLabel="첨부한 물품 사진" /><Text style={styles.photoLabel}>중고 물품 사진</Text><Pressable onPress={() => { setPhoto(null); setContext([]); }} disabled={busy} accessibilityRole="button" accessibilityLabel="사진 제거"><Ionicons name="close-circle" size={25} color={colors.textMuted} /></Pressable></View>}
       {publicationUncertain ? <View style={styles.notice}><Text style={styles.noticeText}>중복 등록을 막기 위해 입력을 멈췄어요. 게시판이나 내 거래에서 등록 여부를 먼저 확인해 주세요.</Text></View> : <View style={styles.composer}>
         <Pressable onPress={pickPhoto} disabled={busy} accessibilityRole="button" accessibilityLabel="물품 사진 첨부" style={styles.attach}><Ionicons name="camera-outline" size={26} color={colors.primary} /></Pressable>
         <TextInput style={styles.input} value={input} onChangeText={setInput} placeholder="울베베에게 부탁해 보세요" placeholderTextColor={colors.textMuted} maxLength={1000} multiline editable={!busy} />
