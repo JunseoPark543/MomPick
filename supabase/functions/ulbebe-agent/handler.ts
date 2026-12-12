@@ -84,9 +84,11 @@ export async function handleAgent(request: Request, config: AgentConfig, fetcher
       messages.push({ role: message.role, text: message.text.trim() });
     }
     if (messages.at(-1)?.role !== "user") return error(400, "요청을 입력해 주세요.");
-    const quota = await fetcher(`${config.supabaseUrl}/rest/v1/rpc/reserve_ulbebe_chat`, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: "{}", redirect: "error", signal: AbortSignal.timeout(8000) });
+    const quota = await fetcher(`${config.supabaseUrl}/rest/v1/rpc/reserve_ulbebe_chat_status`, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: "{}", redirect: "error", signal: AbortSignal.timeout(8000) });
     if (!quota.ok) return error(503, "울베베를 잠시 이용할 수 없어요.");
-    if (await quota.json() !== true) return error(429, "오늘 사용할 수 있는 대화 횟수를 모두 썼어요.");
+    const quotaStatus = await quota.json();
+    if (quotaStatus === "daily_limit") return error(429, "오늘 사용할 수 있는 대화 횟수를 모두 썼어요.");
+    if (quotaStatus !== "ok") return error(503, "울베베를 잠시 이용할 수 없어요.");
     const response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:generateContent`, {
       method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": config.geminiKey },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [

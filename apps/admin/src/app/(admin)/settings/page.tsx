@@ -27,7 +27,7 @@ type Data = { settings: Setting[]; grades: Grade[]; coupons: Coupon[] };
 export default function SettingsPage() {
   const [actionError, setActionError] = useState("");
   const [saved, setSaved] = useState("");
-  const [togglingPhoto, setTogglingPhoto] = useState(false);
+  const [toggling, setToggling] = useState<string | null>(null);
   const togglePending = useRef(false);
   const { data, error, loading, reload } = useLoad<Data>(async () => {
     const sb = supabase();
@@ -51,26 +51,26 @@ export default function SettingsPage() {
     reload();
   }
 
-  async function togglePhotoAnalysis(enabled: boolean) {
+  async function toggleFeature(key: string, enabled: boolean, label: string) {
     if (togglePending.current) return;
     togglePending.current = true;
-    setTogglingPhoto(true);
+    setToggling(key);
     setActionError("");
     setSaved("");
     try {
       const { data: updated, error: updateError } = await supabase().from("app_settings")
-        .update({ value: !enabled }).eq("key", "used_photo_analysis_enabled")
+        .update({ value: !enabled }).eq("key", key)
         .eq("value", enabled).select("value").maybeSingle();
       if (updateError) throw updateError;
       if (!updated) throw new Error("설정이 변경됐거나 관리자 권한을 확인할 수 없어요. 다시 불러와 주세요.");
-      setSaved(`중고 사진 AI 분석을 ${enabled ? "껐어요" : "켰어요"}.`);
+      setSaved(`${label}을 ${enabled ? "껐어요" : "켰어요"}.`);
       reload();
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : "사진 분석 설정을 저장하지 못했어요.");
+      setActionError(e instanceof Error ? e.message : `${label} 설정을 저장하지 못했어요.`);
       reload();
     } finally {
       togglePending.current = false;
-      setTogglingPhoto(false);
+      setToggling(null);
     }
   }
 
@@ -91,6 +91,9 @@ export default function SettingsPage() {
   const photoSetting = data?.settings.find((item) => item.key === "used_photo_analysis_enabled");
   const photoEnabled = photoSetting?.value === true;
   const photoAvailable = typeof photoSetting?.value === "boolean";
+  const ulbebeSetting = data?.settings.find((item) => item.key === "ulbebe_chat_enabled");
+  const ulbebeEnabled = ulbebeSetting?.value === true;
+  const ulbebeAvailable = typeof ulbebeSetting?.value === "boolean";
 
   return (
     <>
@@ -102,6 +105,24 @@ export default function SettingsPage() {
       {data ? (
         <div className="space-y-8">
           <section>
+            <h2 className="mb-3 text-lg font-bold">울베베</h2>
+            <Card className="flex flex-wrap items-center gap-3 !p-4">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">울베베 대화 도우미</p>
+                <p className="mt-1 text-sm text-muted">대화와 물품 사진을 Google Gemini로 보내 답변과 글 작성을 도와요. 끄면 새로운 대화 요청이 중단돼요.</p>
+              </div>
+              <Badge tone={ulbebeAvailable ? (ulbebeEnabled ? "green" : "gray") : "red"}>
+                {ulbebeAvailable ? (ulbebeEnabled ? "사용 중" : "꺼짐") : "설정 확인 필요"}
+              </Badge>
+              <Button role="switch" aria-label="울베베 대화 도우미" aria-checked={ulbebeEnabled}
+                disabled={!ulbebeAvailable || toggling !== null || loading}
+                variant={ulbebeEnabled ? "secondary" : "primary"}
+                onClick={() => { void toggleFeature("ulbebe_chat_enabled", ulbebeEnabled, "울베베"); }}>
+                {toggling === "ulbebe_chat_enabled" ? "변경 중…" : ulbebeEnabled ? "끄기" : "켜기"}
+              </Button>
+            </Card>
+          </section>
+          <section>
             <h2 className="mb-3 text-lg font-bold">중고 사진 AI 분석</h2>
             <Card className="flex flex-wrap items-center gap-3 !p-4">
                 <div className="min-w-0 flex-1">
@@ -112,17 +133,17 @@ export default function SettingsPage() {
                   {photoAvailable ? (photoEnabled ? "사용 중" : "꺼짐") : "설정 확인 필요"}
                 </Badge>
                 <Button role="switch" aria-label="중고 사진 AI 분석" aria-checked={photoEnabled}
-                  disabled={!photoAvailable || togglingPhoto || loading}
+                  disabled={!photoAvailable || toggling !== null || loading}
                   variant={photoEnabled ? "secondary" : "primary"}
-                  onClick={() => { void togglePhotoAnalysis(photoEnabled); }}>
-                  {togglingPhoto ? "변경 중…" : photoEnabled ? "끄기" : "켜기"}
+                  onClick={() => { void toggleFeature("used_photo_analysis_enabled", photoEnabled, "중고 사진 AI 분석"); }}>
+                  {toggling === "used_photo_analysis_enabled" ? "변경 중…" : photoEnabled ? "끄기" : "켜기"}
                 </Button>
             </Card>
           </section>
           <section>
             <h2 className="mb-3 text-lg font-bold">설정값</h2>
             <div className="space-y-2">
-              {data.settings.filter((s) => s.key !== "used_photo_analysis_enabled").map((s) => (
+              {data.settings.filter((s) => !["used_photo_analysis_enabled", "ulbebe_chat_enabled"].includes(s.key)).map((s) => (
                 <SettingRow
                   key={s.key}
                   setting={s}

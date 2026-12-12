@@ -1,13 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ElementRef } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ElementRef } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import TopBar from '@/components/TopBar';
 import { colors } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
-import { askUlbebe, localAgentAvailable, publishUlbebeAction, type ChatMessage } from '@/lib/ulbebeAgent';
+import { BOARD_LABELS, CATEGORY_LABELS } from '@/lib/posts';
+import { askUlbebe, publishUlbebeAction, ulbebeEnabled, type AgentAction, type ChatMessage } from '@/lib/ulbebeAgent';
+import { CONDITION_LABELS, USED_CATEGORY_LABELS } from '@/lib/used';
 import { prepareProductPhoto } from '@/lib/usedPhotoAnalysis';
 
 type DisplayMessage = ChatMessage & { link?: { type: 'community' | 'used'; id: string } };
@@ -15,9 +17,27 @@ type ProductPhoto = { uri: string; imageBase64: string };
 
 export default function UlbebeScreen() {
   const { session, isLoading } = useAuth();
-  if (!localAgentAvailable()) return <View style={styles.container}>
+  const [availability, setAvailability] = useState<'checking' | 'enabled' | 'disabled' | 'error'>('checking');
+  const [focused, setFocused] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useFocusEffect(useCallback(() => { setAvailability('checking'); setFocused(true); return () => setFocused(false); }, []));
+  useEffect(() => {
+    if (!focused || !session?.user.id) return;
+    let active = true;
+    void ulbebeEnabled().then((enabled) => {
+      if (active) setAvailability(enabled ? 'enabled' : 'disabled');
+    }).catch(() => { if (active) setAvailability('error'); });
+    return () => { active = false; };
+  }, [focused, session?.user.id, retry]);
+  if (isLoading || (session && availability === 'checking')) return <View style={styles.container}>
     <TopBar><Text accessibilityRole="header" style={styles.title}>울베베</Text></TopBar>
-    <View style={styles.login}><Ionicons name="hourglass-outline" size={32} color={colors.primary} /><Text style={styles.loginText}>준비 중이에요</Text></View>
+    <ActivityIndicator color={colors.primary} style={styles.loading} />
+  </View>;
+  if (session && availability !== 'enabled') return <View style={styles.container}>
+    <TopBar><Text accessibilityRole="header" style={styles.title}>울베베</Text></TopBar>
+    <View style={styles.login}><Ionicons name="hourglass-outline" size={32} color={colors.primary} /><Text style={styles.loginText}>{availability === 'error' ? '울베베 상태를 확인하지 못했어요.' : '울베베는 지금 준비 중이에요.'}</Text>
+      <Pressable accessibilityRole="button" style={styles.loginButton} onPress={() => { setAvailability('checking'); setRetry((value) => value + 1); }}><Text style={styles.loginButtonText}>다시 확인</Text></Pressable>
+    </View>
   </View>;
   return <UlbebeChat key={session?.user.id ?? 'guest'} loggedIn={!!session} isLoading={isLoading} />;
 }
@@ -28,6 +48,7 @@ function UlbebeChat({ loggedIn, isLoading }: { loggedIn: boolean; isLoading: boo
   const [input, setInput] = useState('');
   const [photo, setPhoto] = useState<ProductPhoto | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<AgentAction | null>(null);
   const [publicationUncertain, setPublicationUncertain] = useState(false);
   const sending = useRef(false);
   const mounted = useRef(true);
@@ -68,18 +89,10 @@ function UlbebeChat({ loggedIn, isLoading }: { loggedIn: boolean; isLoading: boo
       const result = await askUlbebe(next, photo?.imageBase64 ?? null);
       if (!mounted.current) return;
       if (result.action) {
-        if (!globalThis.crypto?.randomUUID) throw new Error('안전한 등록 요청을 만들지 못했어요.');
-        let posted;
-        try {
-          posted = await publishUlbebeAction(result.action, photo?.uri ?? null, globalThis.crypto.randomUUID());
-        } catch (error) {
-          if (mounted.current) setPublicationUncertain(true);
-          throw error;
-        }
-        if (!mounted.current) return;
-        setMessages((items) => [...items, { role: 'assistant', text: posted.type === 'community' ? '동네 글을 올렸어요.' : '중고 물품을 올렸어요. 직거래로 등록했어요.', link: posted }]);
-        setContext([]);
-        if (posted.type === 'used') setPhoto(null);
+        const reply = '작성한 내용을 확인해 주세요. 등록 버튼을 누르면 게시돼요.';
+        setMessages((items) => [...items, { role: 'assistant', text: reply }]);
+        setContext([...next, { role: 'assistant' as const, text: reply }].slice(-11));
+        setPending(result.action);
       } else {
         setMessages((items) => [...items, { role: 'assistant', text: result.reply }]);
         setContext([...next, { role: 'assistant' as const, text: result.reply }].slice(-11));
@@ -95,9 +108,32 @@ function UlbebeChat({ loggedIn, isLoading }: { loggedIn: boolean; isLoading: boo
     }
   }
 
+  async function confirmPublication() {
+    if (!pending || sending.current || publicationUncertain) return;
+    sending.current = true;
+    setBusy(true);
+    try {
+      if (!globalThis.crypto?.randomUUID) throw new Error('안전한 등록 요청을 만들지 못했어요.');
+      const posted = await publishUlbebeAction(pending, photo?.uri ?? null, globalThis.crypto.randomUUID());
+      if (!mounted.current) return;
+      setMessages((items) => [...items, { role: 'assistant', text: posted.type === 'community' ? '동네 글을 올렸어요.' : '중고 물품을 올렸어요. 직거래로 등록했어요.', link: posted }]);
+      setPending(null);
+      setContext([]);
+      if (posted.type === 'used') setPhoto(null);
+    } catch (error) {
+      if (mounted.current) {
+        setPublicationUncertain(true);
+        setPending(null);
+        setMessages((items) => [...items, { role: 'assistant', text: error instanceof Error ? error.message : '등록 결과를 확인하지 못했어요.' }]);
+      }
+    } finally {
+      sending.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
+
   return <View style={styles.container}>
     <TopBar><Text accessibilityRole="header" style={styles.title}>울베베</Text></TopBar>
-    {!localAgentAvailable() ? <View style={styles.notice}><Text style={styles.noticeText}>울베베 로컬 서버를 연결하면 대화를 시작할 수 있어요.</Text></View> : null}
     {isLoading ? <ActivityIndicator color={colors.primary} style={styles.loading} /> : !loggedIn ? <View style={styles.login}>
       <Text style={styles.loginText}>로그인하고 울베베와 대화해 보세요.</Text>
       <Pressable accessibilityRole="button" style={styles.loginButton} onPress={() => router.push('/login')}><Text style={styles.loginButtonText}>로그인하기</Text></Pressable>
@@ -110,10 +146,21 @@ function UlbebeChat({ loggedIn, isLoading }: { loggedIn: boolean; isLoading: boo
             ? router.push({ pathname: '/post/[id]', params: { id: message.link.id } })
             : router.push({ pathname: '/used/[id]', params: { id: message.link!.id } })}><Text style={styles.link}>등록한 글 보기 →</Text></Pressable>}
         </View>)}
+        {pending && <View style={styles.review}>
+          <Text style={styles.reviewTitle}>등록할 내용 확인</Text>
+          <Text style={styles.assistantText}>제목: {pending.title}</Text>
+          <Text style={styles.assistantText}>내용: {pending.type === 'used' ? pending.description : pending.body}</Text>
+          {pending.type === 'community' && <Text style={styles.assistantText}>게시판: {BOARD_LABELS[pending.board]}{'\n'}분류: {CATEGORY_LABELS[pending.category]}</Text>}
+          {pending.type === 'used' && <Text style={styles.assistantText}>가격: {pending.price.toLocaleString()}원{'\n'}상태: {CONDITION_LABELS[pending.condition]}{'\n'}분류: {USED_CATEGORY_LABELS[pending.category]}{'\n'}거래 방식: 직거래</Text>}
+          <View style={styles.reviewButtons}>
+            <Pressable accessibilityRole="button" disabled={busy} style={styles.reviewCancel} onPress={() => { setPending(null); setMessages((items) => [...items, { role: 'assistant', text: '어떻게 고칠지 말씀해 주세요.' }]); }}><Text style={styles.reviewCancelText}>다시 작성</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={busy} style={styles.loginButton} onPress={() => { void confirmPublication(); }}><Text style={styles.loginButtonText}>{busy ? '등록 중…' : '확인하고 등록'}</Text></Pressable>
+          </View>
+        </View>}
         {busy && <Text style={styles.privacy}>울베베가 처리하고 있어요…</Text>}
       </ScrollView>
-      {photo && <View style={styles.photoRow}><Image source={{ uri: photo.uri }} style={styles.photo} alt="첨부한 물품 사진" accessibilityLabel="첨부한 물품 사진" /><Text style={styles.photoLabel}>중고 물품 사진</Text><Pressable onPress={() => { setPhoto(null); setContext([]); }} disabled={busy} accessibilityRole="button" accessibilityLabel="사진 제거"><Ionicons name="close-circle" size={25} color={colors.textMuted} /></Pressable></View>}
-      {publicationUncertain ? <View style={styles.notice}><Text style={styles.noticeText}>중복 등록을 막기 위해 입력을 멈췄어요. 게시판이나 내 거래에서 등록 여부를 먼저 확인해 주세요.</Text></View> : <View style={styles.composer}>
+      {photo && <View style={styles.photoRow}><Image source={{ uri: photo.uri }} style={styles.photo} alt="첨부한 물품 사진" accessibilityLabel="첨부한 물품 사진" /><Text style={styles.photoLabel}>중고 물품 사진</Text><Pressable onPress={() => { setPhoto(null); setContext([]); }} disabled={busy || !!pending} accessibilityRole="button" accessibilityLabel="사진 제거"><Ionicons name="close-circle" size={25} color={colors.textMuted} /></Pressable></View>}
+      {publicationUncertain ? <View style={styles.notice}><Text style={styles.noticeText}>중복 등록을 막기 위해 입력을 멈췄어요. 게시판이나 내 거래에서 등록 여부를 먼저 확인해 주세요.</Text></View> : !pending && <View style={styles.composer}>
         <Pressable onPress={pickPhoto} disabled={busy} accessibilityRole="button" accessibilityLabel="물품 사진 첨부" style={styles.attach}><Ionicons name="camera-outline" size={26} color={colors.primary} /></Pressable>
         <TextInput style={styles.input} value={input} onChangeText={setInput} placeholder="울베베에게 부탁해 보세요" placeholderTextColor={colors.textMuted} maxLength={1000} multiline editable={!busy} />
         <Pressable onPress={() => { void send(); }} disabled={busy || (!input.trim() && !photo)} accessibilityRole="button" accessibilityLabel="메시지 보내기" style={[styles.send, (busy || (!input.trim() && !photo)) && styles.disabled]}><Ionicons name="arrow-up" size={23} color="#FFFFFF" /></Pressable>
@@ -140,6 +187,11 @@ const styles = StyleSheet.create({
   assistantBubble: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   userText: { color: '#FFFFFF', fontSize: 16, lineHeight: 23 },
   assistantText: { color: colors.text, fontSize: 16, lineHeight: 23 },
+  review: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 16, gap: 10 },
+  reviewTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  reviewButtons: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
+  reviewCancel: { paddingVertical: 14, paddingHorizontal: 14 },
+  reviewCancelText: { color: colors.text, fontSize: 16, fontWeight: '700' },
   link: { color: colors.primary, fontSize: 15, fontWeight: '700' },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.surface },
   photo: { width: 48, height: 48, borderRadius: 8 },

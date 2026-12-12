@@ -5,14 +5,12 @@ import { supabase } from '@/lib/supabase';
 import { deleteUsedImages, uploadUsedImage } from '@/lib/used';
 
 export type ChatMessage = { role: 'user' | 'assistant'; text: string };
+export type { AgentAction };
 
-// 로컬 DB 외의 주소에는 실수로 채팅이나 게시 요청을 보내지 않는다.
-export function localAgentAvailable() {
-  if (!__DEV__ || process.env.EXPO_PUBLIC_ULBEBE_LOCAL_ENABLED !== '1') return false;
-  try {
-    const url = new URL(process.env.EXPO_PUBLIC_SUPABASE_URL ?? '');
-    return url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
-  } catch { return false; }
+export async function ulbebeEnabled(): Promise<boolean> {
+  const { data, error } = await supabase.from('app_settings').select('value').eq('key', 'ulbebe_chat_enabled').maybeSingle();
+  if (error) throw error;
+  return data?.value === true;
 }
 
 async function currentUserId() {
@@ -22,7 +20,6 @@ async function currentUserId() {
 }
 
 export async function askUlbebe(messages: ChatMessage[], imageBase64: string | null): Promise<{ reply: string; action: AgentAction | null }> {
-  if (!localAgentAvailable()) throw new Error('로컬 울베베 서버를 연결해 주세요.');
   await currentUserId();
   const { data, error } = await supabase.functions.invoke('ulbebe-agent', {
     body: { messages: messages.slice(-12), photoAttached: imageBase64 !== null, ...(imageBase64 !== null && { imageBase64 }) },
@@ -32,6 +29,7 @@ export async function askUlbebe(messages: ChatMessage[], imageBase64: string | n
     if (error.context.status === 401) throw new Error('로그인 정보를 확인한 뒤 다시 시도해 주세요.');
     if (error.context.status === 413) throw new Error('사진이 너무 커요. 다른 사진을 선택해 주세요.');
     if (error.context.status === 429) throw new Error('오늘 사용할 수 있는 대화 횟수를 모두 썼어요.');
+    if (error.context.status === 503) throw new Error('울베베를 잠시 이용할 수 없어요. 나중에 다시 시도해 주세요.');
   }
   if (error || !data || typeof data.reply !== 'string') throw new Error('울베베가 답변하지 못했어요. 잠시 후 다시 시도해 주세요.');
   const action = data.action == null ? null : validateAction(data.action);
@@ -40,8 +38,8 @@ export async function askUlbebe(messages: ChatMessage[], imageBase64: string | n
 }
 
 export async function publishUlbebeAction(action: AgentAction, photoUri: string | null, requestId: string) {
-  if (!localAgentAvailable()) throw new Error('로컬 울베베 서버를 연결해 주세요.');
   const userId = await currentUserId();
+  if (!await ulbebeEnabled()) throw new Error('울베베를 잠시 이용할 수 없어요.');
   if (action.type === 'community') {
     const row = { board: action.board, category: action.category, title: action.title, body: action.body, agent_request_id: requestId };
     const { data, error } = await supabase.from('posts').insert(row).select('id').single();

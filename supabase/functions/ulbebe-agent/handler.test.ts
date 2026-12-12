@@ -17,7 +17,7 @@ function backend(handlers: ((url: string, init?: RequestInit) => Response)[]): t
   };
 }
 const auth = (url: string) => { assert.ok(url.endsWith("/auth/v1/user")); return Response.json({ id: "buyer", is_anonymous: false }); };
-const quota = (url: string) => { assert.ok(url.endsWith("/reserve_ulbebe_chat")); return Response.json(true); };
+const quota = (url: string) => { assert.ok(url.endsWith("/reserve_ulbebe_chat_status")); return Response.json("ok"); };
 const result = (output: unknown) => Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(output) }] } }] });
 
 test("로그인과 사용량 확인 후에만 AI를 호출하고 게시 요청을 돌려준다", async () => {
@@ -35,7 +35,8 @@ test("로그인과 사용량 확인 후에만 AI를 호출하고 게시 요청�
 test("로그인 실패, 비활성화, 한도 초과는 AI를 부르지 않는다", async () => {
   assert.equal((await handleAgent(request(payload, ""), config, backend([]))).status, 401);
   assert.equal((await handleAgent(request(), { ...config, enabled: false }, backend([]))).status, 503);
-  assert.equal((await handleAgent(request(), config, backend([auth, () => Response.json(false)]))).status, 429);
+  assert.equal((await handleAgent(request(), config, backend([auth, () => Response.json("daily_limit")]))).status, 429);
+  assert.equal((await handleAgent(request(), config, backend([auth, () => Response.json("unavailable")]))).status, 503);
   assert.equal((await handleAgent(request(), config, backend([() => Response.json({ id: "guest", is_anonymous: true })]))).status, 401);
 });
 

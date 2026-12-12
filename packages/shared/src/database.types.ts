@@ -1686,6 +1686,7 @@ export type Database = {
         Returns: string
       }
       reserve_ulbebe_chat: { Args: Record<PropertyKey, never>; Returns: boolean }
+      reserve_ulbebe_chat_status: { Args: Record<PropertyKey, never>; Returns: string }
       reserve_used_photo_analysis: { Args: Record<PropertyKey, never>; Returns: boolean }
       reserve_used_photo_analysis_status: { Args: Record<PropertyKey, never>; Returns: string }
       review_owned_item: { Args: { p_answer: string; p_id: string }; Returns: undefined }

@@ -9,7 +9,7 @@ function publishableKey() {
 }
 
 Deno.serve((request) => handleAgent(request, {
-  enabled: Deno.env.get("ULBEBE_CHAT_ENABLED") === "true",
+  enabled: Deno.env.get("ULBEBE_CHAT_ENABLED") !== "false",
   supabaseUrl: Deno.env.get("SUPABASE_URL") ?? "",
   publishableKey: publishableKey(),
   geminiKey: Deno.env.get("GEMINI_API_KEY") ?? "",
