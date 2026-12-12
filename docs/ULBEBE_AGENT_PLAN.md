@@ -37,7 +37,7 @@ docker network create --driver bridge --opt 'com.docker.network.bridge.host_bind
 npx supabase start --workdir local-data/ulbebe-sandbox --network-id mompick-ulbebe-local
 ```
 
-네트워크가 이미 있으면 `docker network create`는 건너뛴다. **이 PC의 Docker Desktop 4.102에서는 위 전용 네트워크를 지정해도 `docker port supabase_kong_mompick_ulbebe_local`에 `0.0.0.0:54321`과 `[::]:54321`이 표시됐다.** 로컬 전용으로 제한되지 않은 상태이므로 서버를 중지하고 시험용 키 파일을 삭제했다. 재사용하기 전 포트가 `127.0.0.1:54321`에만 열리도록 해결해야 하며, 해결 전에는 다음 AI 서버를 켜지 않는다. 테스트 계정과 동네·아이 월령은 별도로 설정한다. 2026-12-12 실제 로컬 DB와 Google Gemini로 가상 대화·게시를 검증했다.
+네트워크가 이미 있으면 `docker network create`는 건너뛴다. **이 PC의 Docker Desktop 4.102에서는 위 전용 네트워크를 지정해도 `docker port supabase_kong_mompick_ulbebe_local`에 `0.0.0.0:54321`과 `[::]:54321`이 표시됐다.** 그래서 일반적인 시작 방법으로는 AI 서버를 켜지 않는다. 2026-12-12 사용자 체험 때는 이 PC의 임시 도구 `local-data/docker-local-proxy.mjs`로 모든 컨테이너 포트를 `127.0.0.1`에 직접 묶고 실제 접속 범위를 확인한 뒤 실행했다. 임시 도구는 Git에 없으며, 다음에 사용할 안정적인 방법은 별도로 마련해야 한다. 테스트 계정과 동네·아이 월령은 별도로 설정한다. 실제 로컬 DB와 Google Gemini로 가상 대화·게시를 검증했다.
 
 `local-data/ulbebe-sandbox/supabase/functions/.env.local`을 개인 PC에서만 만들고 다음 값을 넣는다. 키를 문서나 Git에 기록하지 않는다. Google에 대화 텍스트가 전달되며 API 사용 요금이 발생할 수 있다.
 
