@@ -27,18 +27,26 @@
 
 ## 로컬 실행 준비 (운영 DB에 적용하지 않음)
 
-사용자는 C: 여유 공간이 부족하므로 맘픽 관련 대용량 데이터를 E:에 두기를 원한다. Windows 재시작 후 Docker Desktop의 **Settings → Resources → Advanced → Disk image location**을 `E:\mompick\local-data\docker`로 지정하고 실제 설정 및 위치를 확인한다. 이 위치는 Docker 전체에 적용된다. 이 확인 전에는 Docker 이미지 다운로드나 Supabase 시작을 하지 않는다. `local-data/.gitignore`는 Docker 데이터를 Git에서 제외한다. npm 프로젝트 캐시는 각 실행 위치의 `node_modules/.cache/npm`에 저장되어 E:에 남는다. Docker 프로그램과 Windows의 일부 시스템·설정 파일은 C:에 있을 수 있다.
+사용자는 C: 여유 공간이 부족하므로 맘픽 관련 대용량 데이터를 E:에 두기를 원한다. Docker Desktop의 **Settings → VM resources → Disk image location**을 `E:\mompick\local-data\docker`로 지정했고 실제 데이터가 E:에 저장되는 것을 2026-12-12 확인했다. 이 위치는 Docker 전체에 적용된다. `local-data/.gitignore`는 Docker 데이터를 Git에서 제외한다. npm 프로젝트 캐시는 각 실행 위치의 `node_modules/.cache/npm`에 저장되어 E:에 남는다. Docker 프로그램과 Windows의 일부 시스템·설정 파일은 C:에 있을 수 있다.
 
-Docker Desktop과 WSL 2가 정상 실행된 뒤 저장소 최상위에서 `npx supabase start`로 별도의 로컬 Supabase를 시작한다. 이 작업은 이 PC의 로컬 DB에 마이그레이션을 적용한다. 테스트 계정과 동네·아이 월령을 별도로 설정해야 한다. 로컬 DB 실행 및 마이그레이션 검증 전에는 완성으로 간주하지 않는다.
+**저장소 최상위에서 바로 `supabase start`를 실행하지 않는다.** 기존 인스타그램 예약 마이그레이션에 운영 서버 주소가 들어 있어 로컬 DB에서도 운영 서버에 예약 요청을 보낼 수 있다. 아래 준비 도구는 변경 파일을 별도 폴더로 복사하면서 그 예약 요청 한 가지만 제외한다. 나머지 DB 구조는 그대로이며 운영 DB는 변경하지 않는다. 처음 한 번 컴퓨터 전용 Docker 네트워크를 만든 뒤, 격리된 폴더에서 시작한다.
 
-`supabase/functions/.env.local`을 개인 PC에서만 만들고 다음 값을 넣는다. 키를 문서나 Git에 기록하지 않는다. Google에 대화 텍스트가 전달되며 API 사용 요금이 발생할 수 있다.
+```powershell
+node scripts/prepare-ulbebe-local.mjs
+docker network create --driver bridge --opt 'com.docker.network.bridge.host_binding_ipv4=127.0.0.1' mompick-ulbebe-local
+npx supabase start --workdir local-data/ulbebe-sandbox --network-id mompick-ulbebe-local
+```
+
+네트워크가 이미 있으면 `docker network create`는 건너뛴다. **이 PC의 Docker Desktop 4.102에서는 위 전용 네트워크를 지정해도 `docker port supabase_kong_mompick_ulbebe_local`에 `0.0.0.0:54321`과 `[::]:54321`이 표시됐다.** 로컬 전용으로 제한되지 않은 상태이므로 서버를 중지하고 시험용 키 파일을 삭제했다. 재사용하기 전 포트가 `127.0.0.1:54321`에만 열리도록 해결해야 하며, 해결 전에는 다음 AI 서버를 켜지 않는다. 테스트 계정과 동네·아이 월령은 별도로 설정한다. 2026-12-12 실제 로컬 DB와 Google Gemini로 가상 대화·게시를 검증했다.
+
+`local-data/ulbebe-sandbox/supabase/functions/.env.local`을 개인 PC에서만 만들고 다음 값을 넣는다. 키를 문서나 Git에 기록하지 않는다. Google에 대화 텍스트가 전달되며 API 사용 요금이 발생할 수 있다.
 
 ```text
 ULBEBE_CHAT_ENABLED=true
 GEMINI_API_KEY=개인의_Gemini_키
 ```
 
-한 터미널에서 `npx supabase functions serve ulbebe-agent --env-file supabase/functions/.env.local`을 실행한다. 다른 PowerShell 터미널에서 아래 설정을 넣고 `npm run web --workspace @mompick/mobile`을 실행한다. 공개 키에는 `npx supabase status`가 보여 주는 **로컬 publishable 또는 anon 키**만 넣는다. 운영 키·운영 주소를 쓰지 않는다.
+한 터미널에서 `npx supabase functions serve ulbebe-agent --workdir local-data/ulbebe-sandbox --env-file local-data/ulbebe-sandbox/supabase/functions/.env.local`을 실행한다. 다른 PowerShell 터미널에서 아래 설정을 넣고 `npm run web --workspace @mompick/mobile`을 실행한다. 공개 키에는 `npx supabase status --workdir local-data/ulbebe-sandbox`가 보여 주는 **로컬 publishable 또는 anon 키**만 넣는다. 운영 Supabase 키·운영 주소를 쓰지 않는다.
 
 ```powershell
 $env:EXPO_NO_DOTENV='1'
@@ -52,6 +60,7 @@ npm run web --workspace @mompick/mobile
 
 ## 남은 검증
 
-- 로컬 Supabase에서 전체 마이그레이션, 회원 권한과 사진 저장소, 사용량 한도 및 동일 요청 중복 방지를 검증한다.
-- 로컬 시험 계정 및 실제 Gemini 응답으로 다회 대화·게시·오류를 확인한다. Google 호출은 가상의 시험 데이터로만 진행한다.
+- 완료(2026-12-12): 운영 호출 예약 한 가지만 제외한 로컬 마이그레이션, 회원 권한과 사진 저장소, 사용량 한도 및 동일 요청 중복 방지를 확인했다. `scripts/check-ulbebe-local.sql`과 `scripts/check-ulbebe-local.mjs`는 격리된 로컬 DB에서만 사용한다.
+- 완료(2026-12-12): 가상의 시험 계정과 실제 Gemini 응답으로 여러 번 대화하고 구매자 웹에서 글·사진 매물을 게시해 확인했다. Google 호출에는 가상의 시험 데이터만 사용했다. 실제 사용자와 다양한 대화 표현에 대한 확인은 더 필요하다.
+- 운영 반영 전 울베베 관련 DB 변경 2건(`20261211055958`, `20261212110246`)과 그보다 앞선 인스타그램 예약 변경의 적용 순서 및 운영 보안 점검을 확인한다. 로컬에서 생성한 공통 타입은 아직 운영에 적용하지 않은 인스타그램 예약 구조도 포함한다.
 - 운영 반영 전 DB 보안 점검, 개인정보 고지·보관 정책 및 실제 환경 검증을 별도로 진행한다.

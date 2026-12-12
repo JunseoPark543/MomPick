@@ -26,6 +26,8 @@
 - [ ] 🚩👤 Vercel Hobby(무료)는 비상업용 — 수익이 생기기 전에 Pro 로
 
 ## 4. 개발 — 다음 후보
+- [ ] 🤖 **울베베 로컬 시험 환경 보호**: 이 PC의 Docker Desktop 4.102 + Supabase CLI 3.1.0은 로컬 전용 네트워크를 지정해도 API·DB 포트를 모든 주소에 열었다. `docs/ULBEBE_AGENT_PLAN.md`의 검증 결과처럼 서버를 중지한 상태이며, 이 PC에서만 접근하도록 해결한 후 AI 키를 넣고 다시 사용한다. [관련 Supabase 이슈](https://github.com/supabase/cli/issues/1397)
+- [ ] 🤖 **인스타그램 예약 요청 분리**: 기존 `20261205165429` 마이그레이션에는 운영 함수 주소가 들어 있다. 격리 DB에서는 해당 예약 한 가지만 생략해 검증했으며, 로컬이나 별도 시험 환경이 운영 서버를 호출하지 않도록 운영 반영 전에 설정을 분리한다.
 - [ ] 🤝 관리자 웹에 `@mompik_2026` 비즈니스 계정 연결. Meta 개발자 앱과 비즈니스 포트폴리오 설정을 확인하고, 향후 콜라보 수락을 지원하는 Meta 통합 로그인으로 테스트 연결을 검증한다. [Meta 통합 로그인 요건](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/eligibility-and-troubleshooting)
 - [ ] 🤝 **실제 인스타그램 DM 자동 답장.** 맘픽 운영자가 첫 공동게시물 제안을 직접 보낸 뒤 보호자의 회신이 오면, AI가 첫 DM과 기존 대화를 참고해 답장한다. 로컬 확인 후 운영용 AI를 연결한다. 일반 DM은 대부분 상대가 메시지를 보낸 뒤 24시간 이내에 답장할 수 있다. [Meta DM API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api)
 - [ ] 🤝 공동 작업자 초대 자동 수락. Meta 통합 로그인으로 실제 대기 중인 초대를 조회하고, 모든 계정의 피드·릴스 초대를 수락한다. 수락되면 원본이 맘픽 프로필에도 공동게시물로 표시된다. [Meta 콜라보 API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/collaboration)
