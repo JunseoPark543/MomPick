@@ -16,7 +16,7 @@ const MENU = [
   { href: "/sellers", label: "입점업체" },
   ...(isSterilizationEnabled ? [{ href: "/sterilization", label: "살균 신청" }] : []),
   { href: "/orders", label: "주문" },
-  { href: "/instagram", label: "인스타그램 DM" },
+  { href: "/instagram", label: "인스타그램" },
   { href: "/settings", label: "운영 설정" },
   { href: "/logs", label: "작업 기록" },
 ] as const;

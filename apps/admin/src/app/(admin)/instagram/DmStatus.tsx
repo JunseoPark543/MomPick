@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Card, ErrorText, PageTitle } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import DmSettings from "./DmSettings";
+import CollaborationSettings from "./CollaborationSettings";
 
 type Event = { sender_id: string; status: string; received_at: string };
 type Slot = { scheduled_at: string };
@@ -36,10 +37,11 @@ export default function DmStatus() {
       scheduleUrl.searchParams.set("day", `eq.${day}`);
       scheduleUrl.searchParams.set("order", "scheduled_at.asc");
       const schedule = await fetch(scheduleUrl, { headers: { apikey: key, Authorization: `Bearer ${session.access_token}` }, cache: "no-store" });
-      if (!schedule.ok) throw new Error("오늘의 답장 시간을 불러오지 못했어요.");
+      if (!schedule.ok) throw new Error("예약 서버 설치와 연결 상태를 확인해 주세요. 오늘의 답장 시간을 불러오지 못했어요.");
       setSlots(await schedule.json() as Slot[]);
       setError("");
     } catch (reason) {
+      setSlots([]);
       setError(reason instanceof Error ? reason.message : "답장 상태를 불러오지 못했어요.");
     } finally { setLoading(false); }
   }, []);
@@ -49,13 +51,14 @@ export default function DmStatus() {
     return () => { clearTimeout(initial); clearInterval(timer); };
   }, [load]);
 
-  return <div className="mx-auto max-w-3xl">
-    <PageTitle title="인스타그램 DM" description="자동 답장 처리 상태" />
-    <DmSettings />
+  return <div className="mx-auto max-w-3xl space-y-5">
+    <PageTitle title="인스타그램" description="@mompik_2026 · 공동게시물과 DM을 각각 관리해요." />
+    <CollaborationSettings />
+    <DmSettings scheduleReady={slots.length === 5 && !error} />
     <Card className="space-y-2">
       <h2 className="text-lg font-bold">오늘의 자동 답장 시간</h2>
-      <p className="text-sm text-muted">한국 시간 기준으로 매일 다섯 번 답장합니다. 직접 답장한 대화는 자동 답장을 취소합니다.</p>
-      <p className="text-sm">{slots.length ? slots.map((slot) => new Date(slot.scheduled_at).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" })).join(" · ") : "오늘의 답장 시간을 준비하고 있어요."}</p>
+      <p className="text-sm text-muted">한국 시간 오전 8시부터 밤 11시 59분 사이에 다섯 번 확인해요. 같은 대화의 메시지는 모아서 답장하고, 직접 답장한 대화는 건너뛰어요.</p>
+      <p className="text-sm">{slots.length ? slots.map((slot) => new Date(slot.scheduled_at).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" })).join(" · ") : error ? "예약 시간 확인 필요" : "오늘의 답장 시간을 준비하고 있어요."}</p>
     </Card>
     <Card className="space-y-4">
       <div className="flex items-center justify-between gap-3">

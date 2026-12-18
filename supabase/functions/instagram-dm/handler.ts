@@ -2,6 +2,7 @@ import { instagramIncomingTexts, type InstagramIncomingText } from "../_shared/i
 import { generateGeminiReply, type GeminiMessage } from "../_shared/instagram-gemini.ts";
 import { formatDmInstructions, hasDmInstructions, validDmSettings } from "../_shared/instagram-dm-settings.ts";
 import { dailyReplyTimes, withinReplyHours } from "../_shared/instagram-dm-schedule.ts";
+import { processCollaborationInvites } from "./collaboration.ts";
 
 export type Config = {
   appSecret: string; accountId: string; metaToken: string; geminiKey: string;
@@ -31,12 +32,13 @@ async function db(config: Config, path: string, method: string, body?: unknown, 
     body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(10_000),
   });
   if (!result.ok) throw new Error(`database_${result.status}`);
-  return result.status === 204 ? null : result.json();
+  // PostgREST may return 201 with an empty body for a successful minimal insert.
+  return result.status === 204 || prefer.includes("return=minimal") ? null : result.json();
 }
 async function graphGet(config: Config, path: string, params: Record<string, string>): Promise<unknown> {
   const url = new URL(`${graph}/${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  const result = await fetch(url, { headers: { Authorization: `Bearer ${config.metaToken}` }, signal: AbortSignal.timeout(10_000) });
+  const result = await fetch(url, { redirect: "error", headers: { Authorization: `Bearer ${config.metaToken}` }, signal: AbortSignal.timeout(10_000) });
   if (!result.ok) throw new Error(`meta_read_${result.status}`);
   return result.json();
 }
@@ -98,7 +100,7 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
     if (!validDmSettings(settings) || !hasDmInstructions(settings)) { await groupStatus(config, event, cutoff, "processing", "queued"); return; }
     const history = await getMessages(config, event);
     const index = history.findIndex((message) => message.id === event.messageId);
-    if (index < 0) throw new Error("message_not_yet_visible");
+    if (index < 0 || history[index].from?.id !== event.senderId || !history[index].message?.trim()) throw new Error("message_not_yet_visible");
     if (history.slice(0, index).some((message) => message.from?.id === config.accountId)) {
       await groupStatus(config, event, cutoff, "processing", "cancelled"); return;
     }
@@ -116,7 +118,7 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
     if (!reply) throw new Error("empty_reply");
     const latest = await getMessages(config, event);
     const latestIndex = latest.findIndex((message) => message.id === event.messageId);
-    if (latestIndex < 0) throw new Error("message_not_yet_visible");
+    if (latestIndex < 0 || latest[latestIndex].from?.id !== event.senderId || !latest[latestIndex].message?.trim()) throw new Error("message_not_yet_visible");
     if (latest.slice(0, latestIndex).some((message) => message.from?.id === config.accountId)) {
       await groupStatus(config, event, cutoff, "processing", "cancelled"); return;
     }
@@ -130,7 +132,7 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
     if (!await groupStatus(config, event, cutoff, "processing", "sending")) return;
     sending = true;
     const result = await fetch(`${graph}/${config.accountId}/messages`, {
-      method: "POST", headers: { Authorization: `Bearer ${config.metaToken}`, "Content-Type": "application/json" },
+      method: "POST", redirect: "error", headers: { Authorization: `Bearer ${config.metaToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({ recipient: { id: event.senderId }, message: { text: reply } }), signal: AbortSignal.timeout(20_000),
     });
     if (!result.ok || !record(await result.json())?.message_id) throw new Error("send_unconfirmed");
@@ -143,18 +145,27 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
   }
 }
 
-async function schedulerAuthorized(config: Config, supplied: string | null): Promise<boolean> {
-  if (!supplied) return false;
+async function schedulerAuthorized(config: Config, job: string, supplied: string | null): Promise<boolean> {
+  const match = supplied?.match(/^(\d{10}):(sha256=[a-f0-9]{64})$/);
+  if (!match || Math.abs(Date.now() - Number(match[1]) * 1000) > 120_000) return false;
   const rows = await db(config, "instagram_dm_scheduler_secret?id=eq.true&select=secret", "GET");
-  const expected = Array.isArray(rows) ? record(rows[0])?.secret : null;
-  if (typeof expected !== "string" || supplied.length !== expected.length) return false;
-  let difference = 0;
-  for (let i = 0; i < expected.length; i++) difference |= expected.charCodeAt(i) ^ supplied.charCodeAt(i);
-  return difference === 0;
+  const secret = Array.isArray(rows) ? record(rows[0])?.secret : null;
+  return typeof secret === "string" && !!secret &&
+    await validSignature(secret, new TextEncoder().encode(job + ":" + match[1]), match[2]);
 }
 
 async function scheduledTick(config: Config, request: Request): Promise<Response> {
-  if (!await schedulerAuthorized(config, request.headers.get("x-mompik-scheduler-key"))) return response(403);
+  const job = request.headers.get("x-mompik-job");
+  if (job !== "dm" && job !== "collaboration") return response(403);
+  if (!await schedulerAuthorized(config, job, request.headers.get("x-mompik-scheduler-key"))) return response(403);
+  if (job === "collaboration") {
+    await processCollaborationInvites(
+      (path, method, body) => db(config, path, method, body),
+      `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`, config.metaToken,
+    );
+    return response(200);
+  }
+  if (!config.geminiKey.trim()) return response(503);
   const now = new Date();
   const day = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const slots = dailyReplyTimes(day).map((scheduled_at, slot) => ({ day, slot, scheduled_at }));
@@ -168,12 +179,13 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
   const slotRows = await db(config, `instagram_dm_schedule_slots?day=eq.${day}&scheduled_at=lte.${encodeURIComponent(now.toISOString())}&order=scheduled_at.desc&limit=1`, "GET");
   const cutoff = Array.isArray(slotRows) ? record(slotRows[0])?.scheduled_at : null;
   if (typeof cutoff !== "string" || Date.parse(cutoff) < Date.parse(control.enabled_at) || now.getTime() - Date.parse(cutoff) >= 90 * 60 * 1000) return response(200);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 3 && Date.now() - now.getTime() < 45_000; i++) {
     if (!await autoReplyEnabled(config)) break;
     const claimed = await db(config, "rpc/claim_instagram_dm_batch", "POST", { p_cutoff: cutoff });
     const item = Array.isArray(claimed) ? record(claimed[0]) : null;
     if (!item) break;
-    if (typeof item.message_id !== "string" || typeof item.sender_id !== "string" || typeof item.instagram_account_id !== "string" || typeof item.received_at !== "string") throw new Error("invalid_claim");
+    if (typeof item.message_id !== "string" || typeof item.sender_id !== "string" || item.instagram_account_id !== config.accountId ||
+      typeof item.received_at !== "string" || !Number.isFinite(Date.parse(item.received_at))) throw new Error("invalid_claim");
     await processScheduled(config, { messageId: item.message_id, senderId: item.sender_id, accountId: item.instagram_account_id, timestamp: Date.parse(item.received_at), text: "" }, cutoff);
   }
   return response(200);
@@ -181,11 +193,13 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
 
 export async function handleInstagramWebhook(request: Request, config: Config): Promise<Response> {
   if (request.method !== "POST") return response(405);
-  if (!Object.values(config).every((value) => typeof value === "string" && value.trim())) return response(503);
+  if (![config.supabaseUrl, config.serviceKey, config.accountId].every((value) => value?.trim())) return response(503);
   if (request.headers.has("x-mompik-scheduler-key")) {
+    if (!config.metaToken.trim()) return response(503);
     try { return await scheduledTick(config, request); }
     catch { console.error("Instagram scheduler failed"); return response(503); }
   }
+  if (!config.appSecret.trim()) return response(503);
   if (Number(request.headers.get("content-length")) > 1_048_576) return response(413);
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.length > 1_048_576) return response(413);

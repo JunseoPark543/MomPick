@@ -103,12 +103,23 @@
 - 관리자 웹의 로컬 `.env.local`에서 `META_INSTAGRAM_TEST_ACCESS_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL`을 읽는다. 보조 계정의 텍스트 대화로 Gemini 답장을 생성하며, 로컬에서 저장된 답장 설정이 있으면 적용하고 없으면 미리보기의 임시 안내를 사용한다. 대화 텍스트는 Gemini에 전달된다.
 - 중복 전송 방지에 필요한 메시지 ID와 시험 상태는 PC 임시 폴더에 보관하며 DM 본문은 저장하지 않는다. 실제 DM 시험은 개발 서버와 Node 24에서만 제공한다. 보조 인스타그램 계정에서 고정 답장과 Gemini가 생성한 실제 답장을 각각 받은 것을 사용자가 확인했다.
 
-### 인스타그램 DM 상시 답장 배포 진행 중
-- 관리자 웹 `/api/instagram/webhook`은 운영에서 `INSTAGRAM_AUTO_REPLY_ENABLED=true`일 때 서명을 확인하고 Supabase Edge Function `instagram-dm`에 요청을 전달한다. 기본값은 꺼짐이다. 관리자 웹 서버에도 `META_APP_SECRET`, `META_INSTAGRAM_WEBHOOK_VERIFY_TOKEN`과 기존 `NEXT_PUBLIC_SUPABASE_URL`이 필요하다. 콜백 주소 후보는 `https://admin.mompik.com/api/instagram/webhook`이다.
-- Edge Function에는 `META_APP_SECRET`, `META_INSTAGRAM_ACCOUNT_ID`, `META_INSTAGRAM_ACCESS_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL`이 필요하다. 답장 말투와 조건은 관리자 웹에서 직접 저장하며 저장한 설정이 다음 메시지부터 적용된다. 상시 자동 답장은 관리자 스위치가 켜져 있고 설정이 있을 때에만 동작한다. 스위치는 기본적으로 꺼져 있다. Supabase의 서비스 키는 Edge Function이 제공받는 서버 전용 환경 변수를 사용하며 브라우저나 관리자 웹에 넣지 않는다.
-- 2026-12-04 사용자 요청으로 `20261204092234_instagram_dm_events.sql`, `20261204094136_instagram_dm_settings.sql`, `20261204095432_instagram_dm_control.sql`을 운영 DB에 적용하고 Edge Function 및 관리자 웹을 배포했다. 기본 스위치는 꺼져 있다. Vercel 및 Edge Function의 비밀 설정, Meta 앱 게시, 메시지 웹훅 구독과 운영 환경의 실제 테스트는 남았다. 비밀을 운영 서버에 자동 등록하는 작업은 자동 승인 검토에서 정책상 차단됐다. Meta 심사 필요 여부는 앱의 권한 화면에서 확인한다.
-- 기존 공개 개인정보처리방침 `https://app.mompik.com/legal/privacy`는 인스타그램 DM과 Gemini 처리 내용을 아직 반영하지 않는다. 실제 운영 전에 내용을 확인·보완한다.
-- DB에는 메시지 ID·계정 ID·상태만 저장한다. 중복 이벤트는 차단하며 전송 결과가 불확실한 경우 `unknown`으로 표시하고 자동 재전송하지 않는다. 관리자는 인스타그램 DM 상태 화면에서 처리 중·실패·불확실 건을 확인할 수 있고, RLS가 일반 회원의 조회를 막는다.
+### 인스타그램 공동게시물과 DM 운영 준비 (2026-12-18)
+
+**보조 계정 DM 단건 시험을 마쳤고 공동게시물 수락 시험은 보류 중이다.** 전체 자동화 전환은 요청받지 않았다. 2026-12-18 조회 당시 맘픽 운영 DB의 자동 답장은 꺼져 있고, 답장 안내·모델은 저장돼 있었다. 배포된 `instagram-dm`은 버전 8이다. 예약 DB 변경이나 공동게시물 수락 기능이 없는 환경에서는 기존 답장 버튼을 켜지 않는다.
+
+- `@mompik_2026` 계정 연결, Meta의 메시지 구독과 `instagram_basic`, `instagram_manage_messages` 권한을 로컬 연결로 확인했다. 운영 서버의 토큰 유효성, 실제 알림 전달과 Gemini 유료 상태는 별도 확인한다. 관리자 웹은 `INSTAGRAM_AUTO_REPLY_ENABLED=true`, `META_APP_SECRET`, `META_INSTAGRAM_WEBHOOK_VERIFY_TOKEN`, `NEXT_PUBLIC_SUPABASE_URL`을 사용한다. 콜백은 `https://admin.mompik.com/api/instagram/webhook`이다.
+- Supabase 함수에 `META_APP_SECRET`, `META_INSTAGRAM_ACCOUNT_ID`, `META_INSTAGRAM_ACCESS_TOKEN`, `GEMINI_API_KEY`가 필요하다. 운영 답장 모델은 관리자 설정을 따른다. 관리자 웹에는 서비스 키를 넣지 않는다.
+- [Meta 공동게시물 문서](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/collaboration)의 계정별 24시간 조회 300회·수락 또는 거절 50회 제한을 고려해 15분 간격, 한 번에 최대 3페이지·수락 5건으로 처리한다. 별도 사용량 제한도 걸릴 수 있다. 다른 곳에서 처리한 건수는 이 서버의 집계에 포함되지 않는다. 수락 결과가 불확실한 게시물은 직접 확인한다.
+- [Supabase 예약 실행](https://supabase.com/docs/guides/functions/schedule-functions)에 사용하는 주소는 각 DB의 프로젝트 참조값이 설정된 뒤에만 생성된다. 서명은 작업별로 2분간 유효하다. 예약 요청은 서명만 전달하며 장기 비밀값을 대기열에 넣지 않는다. 운영 DB를 복제할 때는 예약 작업을 먼저 중단하고 대상 참조값과 서명용 비밀을 초기화한다.
+
+#### 운영 반영을 별도로 요청받은 뒤의 순서
+
+1. 두 기능 모두 꺼진 상태에서 `supabase migration list --remote`와 `supabase db push --remote --include-all --dry-run`으로 대기 변경을 확인한다. 과거 미적용 `20261205165429`와 `20261218053100` 두 건의 순서와 내용을 확인한다. 이전 예약 SQL을 이미 사용한 환경에는 새 주소 칸과 서명 함수가 별도로 필요하다.
+2. 위 두 변경을 검토한 뒤 `supabase db push --remote --include-all`로 적용하고 `supabase db advisors --remote --type security`로 확인한다. 초기 `project_ref`는 비어 있어 예약 서버를 호출하지 않는다. 가입 회원은 관리자일 때만 설정 및 처리 기록을 볼 수 있으며 공동게시물 설정에서는 스위치만 바꿀 수 있다.
+3. `supabase functions deploy instagram-dm`으로 예약 처리 코드를 반영한다. 서명 검증을 사용하므로 `supabase/config.toml`의 `verify_jwt = false`를 유지한다. 관리자 웹 및 구매자 개인정보 안내도 반영하고 실제 주소에서 확인한다. DB는 메시지 본문이나 게시물 사진을 보관하지 않는다. 처리 식별자·시각·결과는 14일 경과 후 매시간 지운다.
+4. 대상 프로젝트를 확인하고 DB 관리 권한으로 `public.instagram_dm_scheduler_secret`의 단일 행에 **그 환경의** `project_ref`만 설정한다. 참조값은 소문자·숫자 20자다. 격리 시험 환경의 기본값은 항상 NULL이다. DM 예약은 한국 시간 08시부터 23시 59분까지 매분, 공동게시물은 15분마다 확인한다. 자동화가 꺼져 있으면 시각과 연결 상태만 갱신한다.
+5. 관리자 웹의 인스타그램 메뉴에서 연결 시각과 오늘의 답장 시간 5개를 확인한다. **운영 스위치는 보조 계정 한정 시험용이 아니다.** 자동 수락은 기존 대기 초대까지 모든 계정에 적용된다. DM은 꺼진 동안 들어온 24시간 이내 텍스트도 처리한다. 각각 켜기 전에 운영 범위를 확인한다. 중단할 때는 해당 스위치를 끈다. 이미 요청한 수락·전송은 되돌릴 수 없다.
+6. 로컬 반복 검사는 `deno test supabase/functions/instagram-dm supabase/functions/_shared/instagram-dm-schedule_test.ts`와 격리 DB의 `scripts/check-instagram-automation.sql`을 사용한다. SQL 시험은 테스트 회원을 만들고 끝에 되돌린다. 대상 참조값이 있으면 진행하지 않는다.
 
 ## 판매자 웹 (`apps/seller`)
 - 비밀 값: `apps/seller/.env.local` — 관리자 웹과 같은 두 공개 값 (`.env.example` 참고).

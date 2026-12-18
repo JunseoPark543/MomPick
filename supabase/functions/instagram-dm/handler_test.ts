@@ -1,4 +1,5 @@
 import { handleInstagramWebhook, type Config } from "./handler.ts";
+import { schedulerRequest } from "./scheduler_fixture.ts";
 
 const RealDate = Date;
 let fixedNow = RealDate.parse("2026-12-06T12:00:00+09:00");
@@ -22,7 +23,7 @@ Deno.test("webhook queues a message without sending even when replies are off", 
   const calls: { url: string; body: string }[] = [];
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), body: String(init?.body ?? "") });
-    return Promise.resolve(new Response(null, { status: 204 }));
+    return Promise.resolve(new Response(null, { status: 201 }));
   }) as typeof fetch;
   try {
     const body = JSON.stringify({ object: "instagram", entry: [{ id: "account", messaging: [{ sender: { id: "sender" }, recipient: { id: "account" }, timestamp: Date.now(), message: { mid: "mid", text: "hello" } }] }] });
@@ -53,7 +54,7 @@ Deno.test("scheduler sends one reply for a claimed conversation and marks it sen
     throw new Error(`unexpected request ${url}`);
   }) as typeof fetch;
   try {
-    const result = await handleInstagramWebhook(new Request("https://example.test", { method: "POST", headers: { "x-mompik-scheduler-key": "scheduler-secret" }, body: "{}" }), config);
+    const result = await handleInstagramWebhook(await schedulerRequest("dm", "scheduler-secret"), config);
     if (result.status !== 200 || sends !== 1 || transitions.join(",") !== "sending,sent") throw new Error(`unexpected result ${result.status}: ${sends} ${transitions}`);
   } finally { globalThis.fetch = original; }
 });
@@ -67,7 +68,7 @@ Deno.test("a scheduler request with the wrong key cannot run", async () => {
     throw new Error("unexpected request");
   }) as typeof fetch;
   try {
-    const result = await handleInstagramWebhook(new Request("https://example.test", { method: "POST", headers: { "x-mompik-scheduler-key": "incorrect-value" }, body: "{}" }), config);
+    const result = await handleInstagramWebhook(await schedulerRequest("dm", "incorrect-value"), config);
     if (result.status !== 403 || calls !== 1) throw new Error("unauthorized scheduler ran");
   } finally { globalThis.fetch = original; }
 });
@@ -86,7 +87,7 @@ Deno.test("turning replies on after a batch waits until the next batch", async (
     throw new Error(`unexpected request ${url}`);
   }) as typeof fetch;
   try {
-    const result = await handleInstagramWebhook(new Request("https://example.test", { method: "POST", headers: { "x-mompik-scheduler-key": "scheduler-secret" }, body: "{}" }), config);
+    const result = await handleInstagramWebhook(await schedulerRequest("dm", "scheduler-secret"), config);
     if (result.status !== 200 || claimed) throw new Error("old batch processed after switching on");
   } finally { globalThis.fetch = original; }
 });
@@ -109,7 +110,7 @@ Deno.test("a manually answered conversation is cancelled before Gemini or sendin
     throw new Error(`unexpected request ${url}`);
   }) as typeof fetch;
   try {
-    const result = await handleInstagramWebhook(new Request("https://example.test", { method: "POST", headers: { "x-mompik-scheduler-key": "scheduler-secret" }, body: "{}" }), config);
+    const result = await handleInstagramWebhook(await schedulerRequest("dm", "scheduler-secret"), config);
     if (result.status !== 200 || !cancelled) throw new Error("manual reply not cancelled");
   } finally { globalThis.fetch = original; }
 });
@@ -136,7 +137,7 @@ Deno.test("an in-flight reply is returned to the queue at midnight", async () =>
     throw new Error(`unexpected request ${url}`);
   }) as typeof fetch;
   try {
-    const result = await handleInstagramWebhook(new Request("https://example.test", { method: "POST", headers: { "x-mompik-scheduler-key": "scheduler-secret" }, body: "{}" }), config);
+    const result = await handleInstagramWebhook(await schedulerRequest("dm", "scheduler-secret"), config);
     if (result.status !== 200 || !queued || sends) throw new Error("reply sent during quiet hours");
   } finally { globalThis.fetch = original; fixedNow = initial; }
 });

@@ -1,4 +1,10 @@
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
 
 export type Database = {
   public: {
@@ -392,6 +398,59 @@ export type Database = {
         }
         Relationships: []
       }
+      instagram_collab_attempts: {
+        Row: {
+          attempted_at: string
+          id: string
+          media_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempted_at?: string
+          id?: string
+          media_id: string
+          status?: string
+        }
+        Update: {
+          attempted_at?: string
+          id?: string
+          media_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      instagram_collab_control: {
+        Row: {
+          enabled: boolean
+          id: boolean
+          last_accepted: number
+          last_checked_at: string | null
+          last_result: string | null
+          last_tick_at: string | null
+          retry_after: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id?: boolean
+          last_accepted?: number
+          last_checked_at?: string | null
+          last_result?: string | null
+          last_tick_at?: string | null
+          retry_after?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          id?: boolean
+          last_accepted?: number
+          last_checked_at?: string | null
+          last_result?: string | null
+          last_tick_at?: string | null
+          retry_after?: string | null
+        }
+        Relationships: []
+      }
       instagram_dm_control: {
         Row: {
           enabled: boolean
@@ -467,15 +526,18 @@ export type Database = {
       instagram_dm_scheduler_secret: {
         Row: {
           id: boolean
+          project_ref: string | null
           secret: string
         }
         ComputedFields: never
         Insert: {
           id?: boolean
+          project_ref?: string | null
           secret: string
         }
         Update: {
           id?: boolean
+          project_ref?: string | null
           secret?: string
         }
         Relationships: []
@@ -1543,7 +1605,11 @@ export type Database = {
       can_report_chat_room: { Args: { p_room: string }; Returns: boolean }
       cancel_sterilization: { Args: { p_id: string }; Returns: undefined }
       cancel_subscription: { Args: { p_id: string }; Returns: undefined }
-      change_used_insights: { Args: { p_action: string; p_data: Json }; Returns: Json }
+      change_used_insights: {
+        Args: { p_action: string; p_data: Json }
+        Returns: Json
+      }
+      claim_instagram_collab: { Args: { p_media_id: string }; Returns: string }
       claim_instagram_dm_batch: {
         Args: { p_cutoff: string }
         Returns: {
@@ -1580,7 +1646,10 @@ export type Database = {
         }
         Returns: boolean
       }
-      delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined }
+      delete_my_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       delete_owned_item: { Args: { p_id: string }; Returns: undefined }
       find_used_model_reference: {
         Args: { p_brand: string; p_category: string; p_model: string }
@@ -1594,7 +1663,10 @@ export type Database = {
           item_id: string
         }[]
       }
-      get_owned_photo: { Args: { p_id: string; p_thumbnail?: boolean }; Returns: Json }
+      get_owned_photo: {
+        Args: { p_id: string; p_thumbnail?: boolean }
+        Returns: Json
+      }
       get_owned_price_insight: { Args: { p_owned_id: string }; Returns: Json }
       get_owned_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       get_used_insights: { Args: { p_owned_id?: string }; Returns: Json }
@@ -1670,7 +1742,10 @@ export type Database = {
         Args: { p_kind: string; p_seconds: number }
         Returns: undefined
       }
-      record_web_activity: { Args: { p_kind: string; p_visit_key?: string }; Returns: undefined }
+      record_web_activity: {
+        Args: { p_kind: string; p_visit_key?: string }
+        Returns: undefined
+      }
       refresh_my_level: { Args: Record<PropertyKey, never>; Returns: Json }
       request_sterilization: {
         Args: {
@@ -1685,11 +1760,26 @@ export type Database = {
         }
         Returns: string
       }
-      reserve_ulbebe_chat: { Args: Record<PropertyKey, never>; Returns: boolean }
-      reserve_ulbebe_chat_status: { Args: Record<PropertyKey, never>; Returns: string }
-      reserve_used_photo_analysis: { Args: Record<PropertyKey, never>; Returns: boolean }
-      reserve_used_photo_analysis_status: { Args: Record<PropertyKey, never>; Returns: string }
-      review_owned_item: { Args: { p_answer: string; p_id: string }; Returns: undefined }
+      reserve_ulbebe_chat: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      reserve_ulbebe_chat_status: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      reserve_used_photo_analysis: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      reserve_used_photo_analysis_status: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      review_owned_item: {
+        Args: { p_answer: string; p_id: string }
+        Returns: undefined
+      }
       save_owned_item: {
         Args: {
           p_create: boolean
@@ -1702,7 +1792,10 @@ export type Database = {
         }
         Returns: string
       }
-      setting_int: { Args: { fallback: number; setting_key: string }; Returns: number }
+      setting_int: {
+        Args: { fallback: number; setting_key: string }
+        Returns: number
+      }
       subscribe_product: {
         Args: {
           p_address: string
@@ -1716,7 +1809,12 @@ export type Database = {
         Returns: string
       }
       use_coupon: {
-        Args: { p_coupon: string; p_kinds: string[]; p_used_for: string; p_user: string }
+        Args: {
+          p_coupon: string
+          p_kinds: string[]
+          p_used_for: string
+          p_user: string
+        }
         Returns: {
           created_at: string
           funded_by: string
@@ -1771,15 +1869,19 @@ export type Tables<
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
         Row: infer R
       }
       ? R
@@ -1795,7 +1897,9 @@ export type TablesInsert<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I
     }
@@ -1818,7 +1922,9 @@ export type TablesUpdate<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U
     }
@@ -1841,7 +1947,9 @@ export type Enums<
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
     : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
@@ -1856,7 +1964,9 @@ export type CompositeTypes<
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
     : never) = never,
-> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]

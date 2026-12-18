@@ -1,0 +1,92 @@
+-- 격리 DB에서만 실행한다. 예약 발송 대상이 설정된 환경에서는 진행하지 않는다.
+begin;
+do $$
+begin
+  if exists (select 1 from public.instagram_dm_scheduler_secret where project_ref is not null) then
+    raise exception 'Use an unbound test database';
+  end if;
+  if exists (select 1 from public.instagram_collab_control where enabled)
+     or exists (select 1 from public.instagram_dm_control where enabled) then
+    raise exception 'Automation must be off in the test database';
+  end if;
+  if (select count(*) from cron.job where active and jobname in ('instagram-dm-scheduler','instagram-collab-scheduler')) <> 2 then
+    raise exception 'Missing scheduled tasks';
+  end if;
+  if has_table_privilege('anon','public.instagram_collab_control','select')
+    or has_table_privilege('authenticated','public.instagram_dm_scheduler_secret','select')
+    or has_column_privilege('authenticated','public.instagram_collab_control','last_result','update')
+    or has_column_privilege('service_role','public.instagram_collab_control','enabled','update')
+    or has_function_privilege('authenticated','public.claim_instagram_collab(text)','execute')
+    or has_function_privilege('anon','public.claim_instagram_collab(text)','execute')
+    or has_function_privilege('authenticated','private.dispatch_instagram_job(text)','execute') then
+    raise exception 'Unexpected privileges';
+  end if;
+end $$;
+
+insert into auth.users(id, raw_user_meta_data)
+values ('d38ad8a3-cd86-4989-8ea3-840cc84e55bb', '{"adult_confirmed":true,"terms_agreed":true}');
+insert into public.admin_users(user_id) values ('d38ad8a3-cd86-4989-8ea3-840cc84e55bb');
+
+set local role authenticated;
+set local request.jwt.claim.sub = '3c196108-03fd-46c3-bc11-df6bbd46b1bc';
+do $$
+begin
+  update public.instagram_collab_control set enabled = true where id;
+  if found or exists (select 1 from public.instagram_collab_control) then
+    raise exception 'Non-admin has access';
+  end if;
+end $$;
+
+set local role service_role;
+do $$ begin
+  if public.claim_instagram_collab('101') <> 'closed' then raise exception 'OFF failed'; end if;
+end $$;
+set local role authenticated;
+set local request.jwt.claim.sub = 'd38ad8a3-cd86-4989-8ea3-840cc84e55bb';
+update public.instagram_collab_control set enabled = true where id and not enabled;
+
+set local role service_role;
+do $$
+begin
+  if public.claim_instagram_collab('101') <> 'claimed' then raise exception 'Claim failed'; end if;
+  update public.instagram_collab_attempts set status = 'unknown' where media_id = '101';
+  if public.claim_instagram_collab('101') <> 'duplicate' then raise exception 'Uncertain action retried'; end if;
+  if public.claim_instagram_collab('102') <> 'claimed' then raise exception 'Second claim failed'; end if;
+  update public.instagram_collab_attempts set status = 'limited' where media_id = '102';
+  update public.instagram_collab_control set retry_after = now() + interval '1 hour' where id;
+  if public.claim_instagram_collab('102') <> 'closed' then raise exception 'Backoff failed'; end if;
+  update public.instagram_collab_control set retry_after = null where id;
+  if public.claim_instagram_collab('102') <> 'claimed' then raise exception 'Eligible retry failed'; end if;
+  insert into public.instagram_collab_attempts(media_id,status)
+    select n::text,'accepted' from generate_series(200,246) as n;
+  if public.claim_instagram_collab('103') <> 'limited' then raise exception '24h limit failed'; end if;
+end $$;
+
+insert into public.instagram_dm_events(message_id, instagram_account_id, sender_id, received_at, status, updated_at)
+values ('older','123','456',now() - interval '4 minutes','queued',now()),
+       ('newer','123','456',now() - interval '2 minutes','queued',now()),
+       ('expired','123','789',now() - interval '25 hours','queued',now()),
+       ('interrupted','123','789',now() - interval '7 minutes','sending',now() - interval '6 minutes');
+do $$
+begin
+  if (select message_id from public.claim_instagram_dm_batch(now())) is distinct from 'newer'
+    then raise exception 'Wrong DM in batch'; end if;
+  if (select count(*) from public.instagram_dm_events where status='processing') <> 2
+    or not exists(select 1 from public.instagram_dm_events where message_id='expired' and status='expired')
+    or not exists(select 1 from public.instagram_dm_events where message_id='interrupted' and status='unknown')
+    then raise exception 'Incorrect DM grouping or status'; end if;
+end $$;
+
+set local role authenticated;
+do $$
+begin
+  if (select count(*) from public.instagram_collab_attempts) <> 50 then raise exception 'Admin audit unavailable'; end if;
+  if not exists (select 1 from public.admin_actions where target_table = 'instagram_collab_control')
+    then raise exception 'Admin action not recorded'; end if;
+end $$;
+update public.instagram_collab_control set enabled = false where id;
+set local role service_role;
+do $$ begin
+  if public.claim_instagram_collab('104') <> 'closed' then raise exception 'Disable failed'; end if;
+end $$;
+rollback;

@@ -38,6 +38,9 @@ declare
 begin
   update public.instagram_dm_events as e set status = 'queued', updated_at = now()
    where e.status = 'processing' and e.updated_at < now() - interval '3 minutes';
+  -- A worker may have stopped after sending. Never resend an uncertain delivery.
+  update public.instagram_dm_events as e set status = 'unknown', updated_at = now()
+   where e.status = 'sending' and e.updated_at < now() - interval '5 minutes';
   update public.instagram_dm_events as e set status = 'expired', updated_at = now()
    where e.status = 'queued' and e.received_at <= now() - interval '24 hours';
 
@@ -85,6 +88,8 @@ create policy "Admins can read Instagram reply times" on public.instagram_dm_sch
 -- Generated separately in each database; never exposed to browser roles.
 create table public.instagram_dm_scheduler_secret (
   id boolean primary key default true check (id),
+  -- Explicitly bind the destination after deployment. An unconfigured database makes no requests.
+  project_ref text check (project_ref ~ '^[a-z0-9]{20}$'),
   secret text not null
 );
 alter table public.instagram_dm_scheduler_secret enable row level security;
@@ -94,17 +99,32 @@ insert into public.instagram_dm_scheduler_secret (id, secret)
 values (true, gen_random_uuid()::text || gen_random_uuid()::text);
 
 create extension if not exists pg_net with schema extensions;
+create extension if not exists pgcrypto with schema extensions;
+create schema if not exists private;
+
+-- Bind the signature to one task and timestamp. pg_net never receives the long-lived secret.
+create or replace function private.dispatch_instagram_job(p_job text)
+returns void language plpgsql security invoker set search_path = '' as $$
+declare
+  stamp text := floor(extract(epoch from now()))::bigint::text;
+begin
+  if p_job is null or p_job not in ('dm','collaboration') then raise exception 'Invalid Instagram task'; end if;
+  perform net.http_post(
+    url := 'https://' || project_ref || '.supabase.co/functions/v1/instagram-dm',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json', 'x-mompik-job', p_job,
+      'x-mompik-scheduler-key', stamp || ':sha256=' ||
+        encode(extensions.hmac(p_job || ':' || stamp, secret, 'sha256'), 'hex')
+    ),
+    body := '{}'::jsonb, timeout_milliseconds := 120000
+  ) from public.instagram_dm_scheduler_secret where id and project_ref is not null;
+end;
+$$;
+revoke all on function private.dispatch_instagram_job(text) from public, anon, authenticated, service_role;
 
 select cron.schedule(
   'instagram-dm-scheduler', '* 0-14,23 * * *',
-  $job$
-    select net.http_post(
-      url := 'https://otbegcnauueufxlrsxqo.supabase.co/functions/v1/instagram-dm',
-      headers := jsonb_build_object('Content-Type', 'application/json', 'x-mompik-scheduler-key', secret),
-      body := '{}'::jsonb,
-      timeout_milliseconds := 120000
-    ) from public.instagram_dm_scheduler_secret where id = true;
-  $job$
+  $job$ select private.dispatch_instagram_job('dm'); $job$
 );
 
 select cron.schedule(
