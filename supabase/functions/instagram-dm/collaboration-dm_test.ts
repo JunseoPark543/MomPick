@@ -133,8 +133,8 @@ async function scenario(f: Options = {}) {
       prompts.push(JSON.stringify(body.contents));
       const instruction = body.systemInstruction.parts[0].text;
       if (!stage) openingInstructions = instruction;
-      if (!stage && (!instruction.includes("한 문장") || !instruction.includes("감사 인사") ||
-        !instruction.includes("넣지 마세요") || !instruction.includes(settings.tone))) errors.push("unexpected opening instructions");
+      if (!stage && (!instruction.includes("한 문장") || !/감사 인사.*금지/.test(instruction) ||
+        !instruction.includes(settings.tone) || !instruction.includes("[SKIP]"))) errors.push("unexpected opening instructions");
       let text = stage ? "안내할게요" : (f.openingText ?? opening);
       if (body.generationConfig) text = f.malformed ? "{}" : JSON.stringify({ isQuestion: !!f.question, reply: f.question ? "답변입니다" : "" });
       return json({ candidates: [{ content: { parts: [{ text }] } }] });
@@ -166,12 +166,25 @@ Deno.test("a short title with hashtags gets explicit instructions against invent
   const openingText = "아기 곰돌이라니 너무 귀여워요 ㅎㅎ 🐻";
   const run = await scenario({ captionText, openingText });
   const rules = run.openingInstructions;
-  if (!rules.includes("소재에만") || !rules.includes("행동, 표정, 소리") || !rules.includes("추측형으로도 쓰지 마세요")) {
+  if (!rules.includes("그 소재만") || !/본문에 없는 행동·소리·표정.*빼세요/.test(rules)) {
     throw new Error("missing short caption rules");
   }
   if (run.prompts.length !== 1 || run.prompts[0] !== JSON.stringify([{ role: "user", parts: [{ text: captionText }] }]) ||
     run.sent.length !== 1 || JSON.stringify(run.sent[0].message) !== JSON.stringify({ text: openingText })) {
     throw new Error("unexpected short caption context or output");
+  }
+});
+
+Deno.test("the first DM praises a contrast, respects an explicit subject and keeps nicknames optional", async () => {
+  const first = await scenario({ captionText: "평소와 다른 그", openingText: "반전 매력이 가득한 천사네요 🤭🩷" });
+  const second = await scenario({ captionText: "평소와 다른 아빠", openingText: "아빠의 반전 매력도 멋지네요 😊" });
+  const rules = first.openingInstructions;
+  if (rules !== second.openingInstructions || !rules.includes("모호한 경우 아기") || !rules.includes("다른 사람이 적혀 있으면") ||
+    !rules.includes("반전 매력") || !rules.includes("애칭을 가끔") || !rules.includes("질문과 설명은 생략")) {
+    throw new Error("unexpected compliment instructions");
+  }
+  if (first.openingStatus !== "sent" || second.openingStatus !== "sent" || second.prompts[0].includes("천사")) {
+    throw new Error("nickname required or prior reply reused");
   }
 });
 
