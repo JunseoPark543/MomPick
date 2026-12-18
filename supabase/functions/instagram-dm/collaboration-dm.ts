@@ -1,4 +1,5 @@
 import type { Db, Invite } from "./collaboration.ts";
+import type { AlertSink } from "./alerts.ts";
 import { generateCollabOpening } from "../_shared/instagram-gemini.ts";
 import { hasDmInstructions, validDmSettings } from "../_shared/instagram-dm-settings.ts";
 
@@ -110,7 +111,7 @@ async function newestPost(invites: Invite[], get: MetaGet, account: string): Pro
 export async function replyToCollaborator(
   invites: Invite[], db: Db, get: MetaGet, account: string, geminiKey: string,
   send: (sender: string, text: string) => Promise<string>,
-  usedEmojis: Set<string>,
+  usedEmojis: Set<string>, alerts?: AlertSink,
 ): Promise<void> {
   if (!invites.length) return;
   let invite = invites[0];
@@ -134,6 +135,7 @@ export async function replyToCollaborator(
     const rows = await db("instagram_dm_settings?id=eq.true&select=tone,guidance,model", "GET");
     const settings = Array.isArray(rows) ? rows[0] : null;
     if (!validDmSettings(settings) || !hasDmInstructions(settings) || !geminiKey) {
+      alerts?.add({ kind: "error", source: "opening:" + invite.media_id });
       await mark("failed"); return;
     }
     const target = await contact(get, account, username);
@@ -150,7 +152,9 @@ export async function replyToCollaborator(
     await db(path + "eq.unknown", "PATCH", {
       dm_status: "sent", dm_account_id: account, dm_sender_id: target.senderId, last_reply_id: id,
     });
+    alerts?.add({ kind: "sent", source: id, username, outgoing: text });
   } catch (err) {
+    alerts?.add({ kind: "error", source: "opening:" + invite.media_id });
     if (!sending) await mark("failed");
     else if (err instanceof Error && err.message === "message_rejected") {
       await db(path + "eq.unknown", "PATCH", { dm_status: "failed" });

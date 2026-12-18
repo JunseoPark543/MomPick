@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui";
+import { unregisterPush } from "@/lib/instagram-push";
 import { supabase } from "@/lib/supabase";
 
 const MENU = [
@@ -56,6 +57,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   }, [router]);
 
   async function signOut() {
+    await unregisterPush().catch(() => undefined);
     await supabase().auth.signOut();
   }
 

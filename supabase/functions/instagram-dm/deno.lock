@@ -1,0 +1,115 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:@block65/webcrypto-web-push@2.0.0": "2.0.0"
+  },
+  "npm": {
+    "@block65/webcrypto-web-push@2.0.0": {
+      "integrity": "sha512-BMrw8hABq5krABWPy3zFJvBC73HeRkyT/GTZ2AD7wqzo9hd9vO56MstBqjGMIxIw3e4lbRUbYxgihCcfhoTI2g==",
+      "dependencies": [
+        "uint8array-extras"
+      ]
+    },
+    "uint8array-extras@1.6.0": {
+      "integrity": "sha512-8iAasVS4wUx0gPLjH8Xtz2PeDzTSiy8QiLGu2DT3X5GU+egFEQhpnbtkehbAwjvDcxIERmCYcysiODFmE3Ud0Q=="
+    }
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:supabase@^3.1.0"
+      ]
+    },
+    "members": {
+      "apps/admin": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@mompick/shared@*",
+            "npm:@supabase/ssr@~0.12.7",
+            "npm:@supabase/supabase-js@^2.119.0",
+            "npm:@tailwindcss/turbopack@4.3.3",
+            "npm:@types/node@^24.19.4",
+            "npm:@types/react-dom@19",
+            "npm:@types/react@19",
+            "npm:eslint-config-next@16.4.6",
+            "npm:eslint@9",
+            "npm:next@16.4.6",
+            "npm:react-dom@19.3.0",
+            "npm:react@19.3.0",
+            "npm:tailwindcss@4.3.3",
+            "npm:typescript@5"
+          ]
+        }
+      },
+      "apps/mobile": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@expo/vector-icons@^15.0.2",
+            "npm:@mompick/shared@*",
+            "npm:@supabase/supabase-js@^2.119.0",
+            "npm:@types/react@19.3",
+            "npm:expo-constants@~58.0.16",
+            "npm:expo-font@~58.0.12",
+            "npm:expo-image-manipulator@~58.0.16",
+            "npm:expo-image-picker@~58.0.10",
+            "npm:expo-linking@~58.0.17",
+            "npm:expo-router@~58.0.31",
+            "npm:expo-sqlite@~58.0.17",
+            "npm:expo-status-bar@~58.0.5",
+            "npm:expo@~58.0.25",
+            "npm:react-dom@19.3.0",
+            "npm:react-native-safe-area-context@~5.11.1",
+            "npm:react-native-screens@~4.30.1",
+            "npm:react-native-web@~0.21.4",
+            "npm:react-native@0.88.1",
+            "npm:react@19.3.0",
+            "npm:typescript@~6.0.3"
+          ]
+        }
+      },
+      "apps/seller": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@mompick/shared@*",
+            "npm:@supabase/ssr@~0.12.7",
+            "npm:@supabase/supabase-js@^2.119.0",
+            "npm:@tailwindcss/turbopack@4.3.3",
+            "npm:@types/node@20",
+            "npm:@types/react-dom@19",
+            "npm:@types/react@19",
+            "npm:eslint-config-next@16.4.6",
+            "npm:eslint@9",
+            "npm:next@16.4.6",
+            "npm:react-dom@19.3.0",
+            "npm:react@19.3.0",
+            "npm:tailwindcss@4.3.3",
+            "npm:typescript@5"
+          ]
+        }
+      },
+      "apps/web": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@mompick/shared@*",
+            "npm:@tailwindcss/turbopack@4.3.3",
+            "npm:@types/node@20",
+            "npm:@types/react-dom@19",
+            "npm:@types/react@19",
+            "npm:eslint-config-next@16.4.6",
+            "npm:eslint@9",
+            "npm:next@16.4.6",
+            "npm:react-dom@19.3.0",
+            "npm:react@19.3.0",
+            "npm:tailwindcss@4.3.3",
+            "npm:typescript@5"
+          ]
+        }
+      },
+      "supabase/functions/instagram-dm": {
+        "dependencies": [
+          "npm:@block65/webcrypto-web-push@2.0.0"
+        ]
+      }
+    }
+  }
+}

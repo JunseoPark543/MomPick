@@ -398,6 +398,65 @@ export type Database = {
         }
         Relationships: []
       }
+      instagram_alert_settings: {
+        Row: {
+          checked_at: string | null
+          id: boolean
+          kinds: string[]
+          telegram_enabled: boolean
+          telegram_preview: boolean
+          telegram_ready: boolean
+          vapid_public_key: string | null
+          web_enabled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string | null
+          id?: boolean
+          kinds?: string[]
+          telegram_enabled?: boolean
+          telegram_preview?: boolean
+          telegram_ready?: boolean
+          vapid_public_key?: string | null
+          web_enabled?: boolean
+        }
+        Update: {
+          checked_at?: string | null
+          id?: boolean
+          kinds?: string[]
+          telegram_enabled?: boolean
+          telegram_preview?: boolean
+          telegram_ready?: boolean
+          vapid_public_key?: string | null
+          web_enabled?: boolean
+        }
+        Relationships: []
+      }
+      instagram_alerts: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          telegram_status: string
+          web_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id: string
+          kind: string
+          telegram_status: string
+          web_status: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          telegram_status?: string
+          web_status?: string
+        }
+        Relationships: []
+      }
       instagram_collab_attempts: {
         Row: {
           attempted_at: string
@@ -578,6 +637,42 @@ export type Database = {
           tone?: string
         }
         Relationships: []
+      }
+      instagram_push_subscriptions: {
+        Row: {
+          auth_key: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_key: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          user_id?: string
+        }
+        Update: {
+          auth_key?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "instagram_push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "admin_users"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       neighborhoods: {
         Row: {

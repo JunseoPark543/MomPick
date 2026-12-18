@@ -4,13 +4,15 @@ import { formatDmInstructions, hasDmInstructions, validDmSettings } from "../_sh
 import { dailyReplyTimes, withinReplyHours } from "../_shared/instagram-dm-schedule.ts";
 import { processCollaborationInvites, type Db } from "./collaboration.ts";
 import { deliver, followupEnabled, replyToCollaborator, type Delivery } from "./collaboration-dm.ts";
+import type { AlertSink } from "./alerts.ts";
 
 export type Config = {
   appSecret: string; accountId: string; metaToken: string; geminiKey: string;
   supabaseUrl: string; serviceKey: string;
+  alerts?: AlertSink;
 };
 
-type Message = { id?: string; created_time?: string; from?: { id?: string }; message?: string };
+type Message = { id?: string; created_time?: string; from?: { id?: string; username?: string }; message?: string };
 const graph = "https://graph.facebook.com/v27.0";
 
 function response(status: number) { return new Response(null, { status, headers: { "Cache-Control": "no-store" } }); }
@@ -27,7 +29,7 @@ async function validSignature(secret: string, data: Uint8Array<ArrayBuffer>, hea
   return difference === 0;
 }
 
-async function db(config: Config, path: string, method: string, body?: unknown, prefer = "return=representation"): Promise<unknown> {
+export async function db(config: Config, path: string, method: string, body?: unknown, prefer = "return=representation"): Promise<unknown> {
   const result = await fetch(`${config.supabaseUrl}/rest/v1/${path}`, {
     method, headers: { apikey: config.serviceKey, Authorization: `Bearer ${config.serviceKey}`, "Content-Type": "application/json", Prefer: prefer },
     body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(10_000),
@@ -163,7 +165,11 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
     }
     const state = delivery.kind === "heart" ? "reacted" : "sent";
     if (!await groupStatus(config, event, cutoff, "sending", state)) throw new Error("status_unconfirmed");
+    config.alerts?.add(delivery.kind === "heart"
+      ? { kind: "heart", source: event.messageId }
+      : { kind: "sent", source: id, username: history[index].from?.username, outgoing: delivery.text });
   } catch (err) {
+    config.alerts?.add({ kind: "error", source: "reply:" + event.messageId });
     console.error("Instagram scheduled reply failed", sending ? "send_unconfirmed" : "processing_failed");
     try {
       const failure = err instanceof Error && err.message === "message_rejected" ? "failed" : "unknown";
@@ -193,8 +199,9 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
       (invites) => replyToCollaborator(
         invites, store, (path, params) => graphGet(config, path, params), config.accountId, config.geminiKey,
         (sender, text) => deliver(`${graph}/${config.accountId}/messages`, config.metaToken, sender, { kind: "reply", text }),
-        usedEmojis,
+        usedEmojis, config.alerts,
       ),
+      config.alerts,
     );
     return response(200);
   }
@@ -244,10 +251,11 @@ export async function handleInstagramWebhook(request: Request, config: Config): 
     const now = Date.now();
     for (const event of events) {
       if (event.timestamp > now + 60_000 || now - event.timestamp >= 24 * 60 * 60 * 1000) continue;
-      await db(config, "instagram_dm_events?on_conflict=message_id", "POST", {
+      const inserted = await db(config, "instagram_dm_events?on_conflict=message_id", "POST", {
         message_id: event.messageId, instagram_account_id: event.accountId, sender_id: event.senderId,
         received_at: new Date(event.timestamp).toISOString(), status: "queued",
-      }, "resolution=ignore-duplicates,return=minimal");
+      }, config.alerts ? "resolution=ignore-duplicates,return=representation" : "resolution=ignore-duplicates,return=minimal");
+      if (Array.isArray(inserted) && inserted.length) config.alerts?.add({ kind: "received", source: event.messageId });
     }
     return response(200);
   } catch {

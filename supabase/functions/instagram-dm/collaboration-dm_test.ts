@@ -1,6 +1,7 @@
 import { handleInstagramWebhook, type Config } from "./handler.ts";
 import { schedulerRequest } from "./scheduler_fixture.ts";
 import { generateCollabAction, generateCollabOpening } from "../_shared/instagram-gemini.ts";
+import type { Alert } from "./alerts.ts";
 
 const RealDate = Date;
 const now = RealDate.parse("2026-12-18T11:10:00+09:00");
@@ -39,6 +40,7 @@ async function scenario(f: Options = {}) {
   const errors: string[] = [], sent: Record<string, unknown>[] = [], prompts: string[] = [];
   let openingInstructions = "";
   const acceptedIds = new Set<string>(), skipped: string[] = [];
+  const notices: Alert[] = [];
   let sentFor = "", timeReads = 0;
   const enabled = !f.disabled;
   const json = (v: unknown, code = 200) => Promise.resolve(Response.json(v, { status: code }));
@@ -143,17 +145,20 @@ async function scenario(f: Options = {}) {
   };
   try {
     for (const job of (f.after ? ["collaboration", "collaboration", "dm", "dm"] : ["collaboration"])) {
-      const res = await handleInstagramWebhook(await schedulerRequest(job, "local"), config);
+      const res = await handleInstagramWebhook(await schedulerRequest(job, "local"), {
+        ...config, alerts: { add: (event) => notices.push(event), watchInvites: () => Promise.resolve(false) },
+      });
       if (!res.ok) throw new Error("unexpected status " + res.status);
     }
     if (errors.length) throw new Error(errors.join(","));
-    return { accepted, openingStatus, openingInstructions, decisions, stage, sent, prompts, previous, skipped, sentFor, timeReads };
+    return { accepted, openingStatus, openingInstructions, decisions, stage, sent, prompts, previous, skipped, sentFor, timeReads, notices };
   } finally { globalThis.fetch = old; }
 }
 
 Deno.test("only the caption informs the first DM and the recipient's thanks still gets a heart", async () => {
   const run = await scenario({ after: [incoming("follow", "네 감사합니다 🥰")] });
   if (!run.accepted || run.decisions !== 1 || run.openingStatus !== "sent" || run.prompts.length !== 1) throw new Error("duplicate or absent opening");
+  if (run.notices.map((e) => e.kind).join() !== "accepted,sent,heart" || run.notices[1].outgoing !== opening) throw new Error("wrong alert sequence");
   if (run.prompts[0] !== JSON.stringify([{ role: "user", parts: [{ text: caption }] }])) throw new Error("extra input");
   if (JSON.stringify(run.sent[0].message) !== JSON.stringify({ text: opening })) throw new Error("first DM changed");
   if (run.sent.length !== 2 || run.stage !== "reacted" || JSON.stringify(run.sent[1]) !== JSON.stringify({
@@ -263,6 +268,7 @@ Deno.test("declined or unclear acceptance, missing context, expired conversation
 
 Deno.test("a lost opening DM acknowledgement stays unknown without undoing the acceptance", async () => {
   const run = await scenario({ uncertainOpening: true });
+  if (run.notices.map((e) => e.kind).join() !== "accepted,error") throw new Error("ambiguous DM announced as sent");
   if (!run.accepted || run.openingStatus !== "unknown" || run.sent.length !== 1) throw new Error("retried or mislabelled DM");
 });
 

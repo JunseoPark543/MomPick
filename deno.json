@@ -1,0 +1,5 @@
+{
+  "nodeModulesDir": "none",
+  "workspace": ["./supabase/functions/instagram-dm"],
+  "lock": "./supabase/functions/instagram-dm/deno.lock"
+}

@@ -1,3 +1,5 @@
+import type { AlertSink } from "./alerts.ts";
+
 export type Db = (path: string, method: string, body?: unknown) => Promise<unknown>;
 export type Invite = { media_id: string; caption?: string; media_owner_username?: string };
 type Result = "ok" | "more" | "limited" | "permission" | "failed" | "unknown";
@@ -13,6 +15,7 @@ type GraphReply = {
 // One poll per 15 min, up to 3 pages, and a database claim per decision.
 export async function processCollaborationInvites(
   db: Db, endpoint: string, token: string, afterAccept?: (invites: Invite[]) => Promise<void>,
+  alerts?: AlertSink,
 ): Promise<void> {
   const now = new Date();
   const cutoff = encodeURIComponent(new Date(now.getTime() - 14 * 60_000).toISOString());
@@ -21,7 +24,9 @@ export async function processCollaborationInvites(
     "PATCH", { last_tick_at: now.toISOString() },
   );
   const control = Array.isArray(rows) ? rows[0] : null;
-  if (control?.enabled !== true || Date.parse(control.retry_after) > now.getTime()) return;
+  if (!control) return;
+  const observe = await alerts?.watchInvites();
+  if ((control.enabled !== true && !observe) || Date.parse(control.retry_after) > now.getTime()) return;
 
   let accepted = 0;
   let decisions = 0;
@@ -63,6 +68,8 @@ export async function processCollaborationInvites(
         if (typeof id !== "string" || !/^[0-9]{1,32}$/.test(id)) return "failed";
         if (seen.has(id)) continue;
         seen.add(id);
+        if (observe) alerts?.add({ kind: "invite", source: id });
+        if (control.enabled !== true) continue;
         const owner = control.followup_enabled === true && invite.media_owner_username?.trim().toLowerCase();
         const key = owner ? "@" + owner : id;
         const group = groups.get(key) ?? [];
@@ -76,6 +83,7 @@ export async function processCollaborationInvites(
       after = cursor;
     }
 
+    if (control.enabled !== true) return "ok";
     for (const group of groups.values()) {
       // Leave the pair together for the next poll when only one decision remains.
       if (decisions > 0 && decisions + group.length > MAX_DECISIONS) return "more";
@@ -100,6 +108,7 @@ export async function processCollaborationInvites(
         if (!Array.isArray(changed) || changed.length !== 1) throw new Error("collab_status_unconfirmed");
         if (result !== "ok") return result;
         accepted++;
+        alerts?.add({ kind: "accepted", source: id });
         confirmed.push(invite);
       }
       // A DM failure must never change an accepted post back into a pending operation.
@@ -112,6 +121,7 @@ export async function processCollaborationInvites(
   }
 
   const result = await poll().catch(() => "unknown" as const);
+  if (result !== "ok" && result !== "more") alerts?.add({ kind: "error", source: "poll:" + now.toISOString() });
   const delay = result === "limited" || result === "permission" ? 60 * 60_000 : 0;
   await db("instagram_collab_control?id=eq.true", "PATCH", {
     last_checked_at: new Date().toISOString(), last_result: result, last_accepted: accepted,

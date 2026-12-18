@@ -12,6 +12,7 @@
     "db:push": "supabase db push --remote",
     "db:status": "supabase migration list --remote",
     "admin": "npm run dev --workspace @mompick/admin",
+    "instagram:alerts": "node scripts/setup-instagram-alerts.mjs",
     "seller": "npm run dev --workspace @mompick/seller",
     "web": "npm run dev --workspace @mompick/web"
   },

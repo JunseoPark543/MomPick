@@ -121,7 +121,16 @@
 5. 관리자 웹의 인스타그램 메뉴에서 연결 시각과 오늘의 답장 시간 5개를 확인한다. **운영 스위치는 전체 대상에 적용된다.** 자동 수락은 기존 대기 초대까지 모든 계정에 적용된다. DM은 꺼진 동안 들어온 24시간 이내 텍스트도 처리한다. 각각 켜기 전에 운영 범위를 확인한다. 중단할 때는 해당 스위치를 끈다. 이미 요청한 수락·전송은 되돌릴 수 없다.
    - ‘첫 DM과 하트’ 스위치는 기본으로 꺼져 있다. 이 기능과 DM 자동 답장이 켜져 있고, 자동 수락에 성공하면 예약 시간과 별도로 첫 DM을 한 번 보낸다. 같은 계정에서 여러 건을 함께 수락하면 가장 최근 게시물 본문에만 짧게 반응한다. 게시 시각 비교가 불가능하거나 감사 인사가 감지되면 보내지 않는다. 초대자와 정확히 일치하는 1대1 대화의 최근 24시간 안에 상대가 보낸 마지막 메시지가 있어야 한다. 본문이 없거나 대화가 불분명하면 건너뛴다. Meta가 발송을 거부하거나 결과가 불확실하면 재발송하지 않는다. 자동 수락만 켜도 게시물은 공개되므로 스위치 조합을 먼저 확인한다.
    - 첫 DM의 발신 번호와 대화 상대가 일치하는 후속 텍스트는 기존 예약 시간에 모아서 판정한다. 질문은 한 번 답하고 새 발신 번호로 연결을 이어간다. 질문이 없으면 [Meta 메시지 반응](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api/)으로 마지막 메시지에 하트만 남긴다. 관리자가 먼저 답장한 건은 건너뛴다. 하트까지 중단하려면 ‘첫 DM과 하트’ 또는 ‘DM 자동 답장’을 끈다. 저장된 연결 정보는 수락 시도 기록과 함께 14일 후 정리된다.
-6. 로컬 반복 검사는 `deno test supabase/functions/instagram-dm supabase/functions/_shared/instagram-dm-schedule_test.ts`와 격리 DB의 `scripts/check-instagram-automation.sql`을 사용한다. SQL 시험은 테스트 회원을 만들고 끝에 되돌린다. 대상 참조값이 있으면 진행하지 않는다.
+6. 로컬 반복 검사는 `deno test --config supabase/functions/instagram-dm/deno.json --frozen supabase/functions/instagram-dm supabase/functions/_shared/instagram-dm-schedule_test.ts`와 격리 DB의 `scripts/check-instagram-automation.sql` 및 `scripts/check-instagram-alerts.sql`을 사용한다. SQL 시험은 테스트 회원을 만들고 끝에 되돌린다. 대상 참조값이 있으면 진행하지 않는다.
+
+### 인스타그램 운영 알림 연결 (2026-12-19, 로컬 구현)
+
+1. 맘픽 전용 텔레그램 봇을 [@BotFather](https://t.me/BotFather)에서 `/newbot`으로 만든다. PC에서 저장소 루트의 `npm.cmd run instagram:alerts`를 실행하고 숨겨진 입력란에 토큰을 붙여 넣는다. 터미널에 뜨는 본인 전용 링크를 3분 안에 열고 **시작**을 누른다. 링크와 토큰은 공유하지 않는다. 전용 봇은 다른 웹훅과 함께 쓸 수 없다. 관리자가 직접 시작한 개인 대화만 연결하며 설정 중에는 알림을 보내지 않는다.
+2. 이 도구는 Git에서 제외된 `local-data/instagram-alerts/.env.local`에만 봇 토큰·개인 대화 번호·웹 푸시 키를 둔다. 웹만 준비하려면 `npm.cmd run instagram:alerts -- --web-only`를 사용한다. 기존 키는 유지한다. 다른 PC에서 새 키로 바꾸면 기기마다 푸시를 해제하고 다시 등록해야 한다. 토큰이 노출되면 BotFather에서 폐기하고 재발급한다.
+3. 운영 반영을 요청받으면 연결 프로젝트를 확인하고 대기 중인 DB 변경을 검토한다. `20261218173000_instagram_admin_alerts.sql` 적용과 보안 검사 후 `supabase secrets set --env-file local-data/instagram-alerts/.env.local`, `supabase functions deploy instagram-dm` 순서로 반영한다. 관리자 웹도 배포한다. 전용 파일 외의 다른 환경 파일은 업로드하지 않는다. 브라우저에 비밀 키를 넣지 않는다. 운영 웹훅 전달 환경 변수 `INSTAGRAM_AUTO_REPLY_ENABLED=true`는 수신에 필요하다. 관리자 화면의 자동 답장 스위치는 별개다.
+4. 기존 예약 서버가 15분마다 알림 연결 설정 유무를 갱신한다. [관리자 인스타그램](https://admin.mompik.com/instagram#alerts)의 **운영 알림**에서 받을 항목을 고르고 필요한 채널만 켠다. 전체 관리자에 공통이다. **관리자 웹**을 켜면 웹 기록이 쌓인다. 휴대폰과 PC에서 각각 **이 기기 푸시 받기**를 눌러 허용한다. iPhone은 iOS 16.4 이상에서 Safari 공유 메뉴로 홈 화면에 추가하고 그 아이콘으로 연다. 관리자 로그아웃 시 해당 브라우저의 구독을 해제한다.
+5. **텔레그램**은 별도 스위치로 켠다. 보낸 답장 미리보기는 기본 꺼짐이며 켜면 보낸 글 최대 300자와 확인 가능한 상대 계정명이 개인 대화로 전달된다. 외부 대화 기록은 맘픽 DB의 자동 삭제 대상이 아니다. **초대 도착**은 기존 대기 초대도 처음 조회할 때 알린다. 새 텍스트 DM은 웹훅으로 받고 답장 발송은 자동화 서버가 성공을 확인한 경우에만 알린다. 수동 발송에는 적용하지 않는다.
+6. 같은 처리에서 발생한 여러 건은 한 번으로 묶는다. 최근 기록은 최대 12건을 표시하며 1분마다 새로 확인한다. 실패나 결과 확인 중인 알림은 중복을 막기 위해 자동 재발송하지 않는다. 전송 상태는 알림 서비스가 요청을 받은 결과이며 실제 열람 여부는 알 수 없다. 인스타그램 자동 수락·발송과 무관하게 알림만 끌 수 있다.
 
 ## 판매자 웹 (`apps/seller`)
 - 비밀 값: `apps/seller/.env.local` — 관리자 웹과 같은 두 공개 값 (`.env.example` 참고).

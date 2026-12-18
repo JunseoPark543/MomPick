@@ -5,6 +5,7 @@ import { Button, Card, ErrorText, PageTitle } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import DmSettings from "./DmSettings";
 import CollaborationSettings from "./CollaborationSettings";
+import InstagramAlerts from "./InstagramAlerts";
 
 type Event = { sender_id: string; status: string; received_at: string };
 type Slot = { scheduled_at: string };
@@ -53,6 +54,7 @@ export default function DmStatus() {
 
   return <div className="mx-auto max-w-3xl space-y-5">
     <PageTitle title="인스타그램" description="@mompik_2026 · 공동게시물과 DM을 각각 관리해요." />
+      <InstagramAlerts />
     <CollaborationSettings />
     <DmSettings scheduleReady={slots.length === 5 && !error} />
     <Card className="space-y-2">
