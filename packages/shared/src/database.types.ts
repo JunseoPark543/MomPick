@@ -1720,6 +1720,10 @@ export type Database = {
         Returns: Json
       }
       claim_instagram_collab: { Args: { p_media_id: string }; Returns: string }
+      claim_instagram_collab_now: {
+        Args: { p_media_ids: string[] }
+        Returns: string
+      }
       claim_instagram_dm_batch: {
         Args: { p_cutoff: string }
         Returns: {
@@ -1737,6 +1741,16 @@ export type Database = {
           p_sender_id: string
         }
         Returns: boolean
+      }
+      claim_instagram_dm_now: {
+        Args: { p_account_id: string; p_message_id: string }
+        Returns: {
+          cutoff: string
+          instagram_account_id: string
+          message_id: string
+          received_at: string
+          sender_id: string
+        }[]
       }
       complete_used_trade: {
         Args: { p_coupon_id?: string; p_method: string; p_room_id: string }

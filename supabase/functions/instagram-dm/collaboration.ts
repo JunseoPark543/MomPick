@@ -11,10 +11,71 @@ type GraphReply = {
   error?: { code?: number };
 };
 
+async function graph(token: string, url: URL, method: "GET" | "POST") {
+  const uncertain = method === "POST" ? "unknown" : "failed";
+  try {
+    const res = await fetch(url, {
+      method, redirect: "error", headers: { Authorization: "Bearer " + token },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body: GraphReply | null = await res.json().catch(() => null);
+    const code = body?.error?.code ?? 0;
+    if (res.status === 429 || [4, 17, 32, 613, 80002, 80004].includes(code)) return { result: "limited" } as const;
+    if ([10, 190, 200].includes(code) || res.status === 401 || res.status === 403) return { result: "permission" } as const;
+    if (!res.ok || !body || body.error) {
+      return { result: res.status >= 400 && res.status < 500 ? "failed" : uncertain } as const;
+    }
+    return { result: "ok", body } as const;
+  } catch {
+    return { result: uncertain } as const;
+  }
+}
+
+export async function pendingInvites(endpoint: string, token: string) {
+  const invites: Invite[] = [];
+  let after: string | undefined;
+  const seen = new Set<string>();
+  // Take a snapshot before accepting anything. Accepting changes the pending list,
+  // and two invitations from one author may be on different pages.
+  for (let page = 0; page < 3; page++) {
+    const list = new URL(endpoint);
+    if (after) list.searchParams.set("after", after);
+    const response = await graph(token, list, "GET");
+    if (response.result !== "ok") return { result: response.result };
+    const { data, paging } = response.body;
+    if (!Array.isArray(data)) return { result: "failed" as const };
+    for (const invite of data) {
+      const id = invite?.media_id;
+      if (typeof id !== "string" || !/^[0-9]{1,32}$/.test(id)) return { result: "failed" as const };
+      if (seen.has(id)) continue;
+      seen.add(id);
+      invites.push(invite);
+    }
+    if (!paging?.next) { after = undefined; break; }
+    // Use only the cursor. Never follow a URL containing a token or another hostname.
+    const cursor = paging.cursors?.after;
+    if (typeof cursor !== "string" || !cursor || cursor === after) return { result: "failed" as const };
+    after = cursor;
+  }
+  return { result: "ok" as const, invites, more: !!after };
+}
+
+export async function acceptClaimedInvite(db: Db, endpoint: string, token: string, id: string) {
+  const url = new URL(endpoint);
+  url.searchParams.set("media_id", id);
+  url.searchParams.set("accept", "true");
+  const reply = await graph(token, url, "POST");
+  const result = reply.result === "ok" && reply.body.success !== true ? "unknown" : reply.result;
+  const status = result === "ok" ? "accepted" : result === "permission" ? "failed" : result;
+  const changed = await db("instagram_collab_attempts?media_id=eq." + id + "&status=eq.sending", "PATCH", { status });
+  if (!Array.isArray(changed) || changed.length !== 1) throw new Error("collab_status_unconfirmed");
+  return result;
+}
+
 // Meta allows 300 list calls and 50 decisions per rolling 24 hours per account.
 // One poll per 15 min, up to 3 pages, and a database claim per decision.
 export async function processCollaborationInvites(
-  db: Db, endpoint: string, token: string, afterAccept?: (invites: Invite[]) => Promise<void>,
+  db: Db, endpoint: string, token: string, afterAccept?: (invites: Invite[]) => Promise<unknown>,
   alerts?: AlertSink,
 ): Promise<void> {
   const now = new Date();
@@ -30,59 +91,20 @@ export async function processCollaborationInvites(
 
   let accepted = 0;
   let decisions = 0;
-  async function graph(url: URL, method: "GET" | "POST") {
-    const uncertain = method === "POST" ? "unknown" : "failed";
-    try {
-      const res = await fetch(url, {
-        method, redirect: "error", headers: { Authorization: "Bearer " + token },
-        signal: AbortSignal.timeout(10_000),
-      });
-      const body: GraphReply | null = await res.json().catch(() => null);
-      const code = body?.error?.code ?? 0;
-      if (res.status === 429 || [4, 17, 32, 613, 80002, 80004].includes(code)) return { result: "limited" } as const;
-      if ([10, 190, 200].includes(code) || res.status === 401 || res.status === 403) return { result: "permission" } as const;
-      if (!res.ok || !body || body.error) {
-        return { result: res.status >= 400 && res.status < 500 ? "failed" : uncertain } as const;
-      }
-      return { result: "ok", body } as const;
-    } catch {
-      return { result: uncertain } as const;
-    }
-  }
-
   async function poll(): Promise<Result> {
-    let after: string | undefined;
-    const seen = new Set<string>();
+    const pending = await pendingInvites(endpoint, token);
+    if (pending.result !== "ok") return pending.result;
     const groups = new Map<string, Invite[]>();
-    // Take a snapshot before accepting anything. Accepting changes the pending list,
-    // and two invitations from one author may be on different pages.
-    for (let page = 0; page < 3; page++) {
-      const list = new URL(endpoint);
-      if (after) list.searchParams.set("after", after);
-      const response = await graph(list, "GET");
-      if (response.result !== "ok") return response.result;
-      const { data, paging } = response.body;
-      if (!Array.isArray(data)) return "failed";
-      for (const invite of data) {
-        const id = invite?.media_id;
-        if (typeof id !== "string" || !/^[0-9]{1,32}$/.test(id)) return "failed";
-        if (seen.has(id)) continue;
-        seen.add(id);
-        if (observe) alerts?.add({ kind: "invite", source: id });
-        if (control.enabled !== true) continue;
-        const owner = control.followup_enabled === true && invite.media_owner_username?.trim().toLowerCase();
-        const key = owner ? "@" + owner : id;
-        const group = groups.get(key) ?? [];
-        group.push(invite);
-        groups.set(key, group);
-      }
-      if (!paging?.next) { after = undefined; break; }
-      // Use only the cursor. Never follow a URL containing a token or another hostname.
-      const cursor = paging.cursors?.after;
-      if (typeof cursor !== "string" || !cursor || cursor === after) return "failed";
-      after = cursor;
+    for (const invite of pending.invites) {
+      const id = invite.media_id;
+      if (observe) alerts?.add({ kind: "invite", source: id });
+      if (control.enabled !== true) continue;
+      const owner = control.followup_enabled === true && invite.media_owner_username?.trim().toLowerCase();
+      const key = owner ? "@" + owner : id;
+      const group = groups.get(key) ?? [];
+      group.push(invite);
+      groups.set(key, group);
     }
-
     if (control.enabled !== true) return "ok";
     for (const group of groups.values()) {
       // Leave the pair together for the next poll when only one decision remains.
@@ -97,15 +119,8 @@ export async function processCollaborationInvites(
         if (claim === "limited") return "limited";
         if (claim !== "claimed") throw new Error("collab_claim_failed");
 
-        const url = new URL(endpoint);
-        url.searchParams.set("media_id", id);
-        url.searchParams.set("accept", "true");
         decisions++;
-        const reply = await graph(url, "POST");
-        const result = reply.result === "ok" && reply.body.success !== true ? "unknown" : reply.result;
-        const status = result === "ok" ? "accepted" : result === "permission" ? "failed" : result;
-        const changed = await db("instagram_collab_attempts?media_id=eq." + id + "&status=eq.sending", "PATCH", { status });
-        if (!Array.isArray(changed) || changed.length !== 1) throw new Error("collab_status_unconfirmed");
+        const result = await acceptClaimedInvite(db, endpoint, token, id);
         if (result !== "ok") return result;
         accepted++;
         alerts?.add({ kind: "accepted", source: id });
@@ -117,7 +132,7 @@ export async function processCollaborationInvites(
         catch { console.error("Instagram collaboration DM status unavailable"); }
       }
     }
-    return after ? "more" : "ok";
+    return pending.more ? "more" : "ok";
   }
 
   const result = await poll().catch(() => "unknown" as const);

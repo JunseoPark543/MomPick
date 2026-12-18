@@ -111,16 +111,17 @@ async function newestPost(invites: Invite[], get: MetaGet, account: string): Pro
 export async function replyToCollaborator(
   invites: Invite[], db: Db, get: MetaGet, account: string, geminiKey: string,
   send: (sender: string, text: string) => Promise<string>,
-  usedEmojis: Set<string>, alerts?: AlertSink,
-): Promise<void> {
-  if (!invites.length) return;
+  usedEmojis: Set<string>, alerts?: AlertSink, mode: "automatic" | "manual" = "automatic",
+): Promise<"sent" | "skipped" | "failed" | "unknown"> {
+  if (!invites.length) return "skipped";
+  const allowed = () => mode === "manual" || ready(db);
   let invite = invites[0];
   if (invites.length > 1) {
-    const latest = await ready(db) ? await newestPost(invites, get, account).catch(() => null) : null;
+    const latest = await allowed() ? await newestPost(invites, get, account).catch(() => null) : null;
     const skipped = invites.filter((item) => item !== latest).map((item) => item.media_id);
     await db("instagram_collab_attempts?status=eq.accepted&dm_status=is.null&media_id=in.(" + skipped.join(",") + ")",
       "PATCH", { dm_status: "skipped" });
-    if (!latest) return;
+    if (!latest) return "skipped";
     invite = latest;
   }
   const path = "instagram_collab_attempts?media_id=eq." + invite.media_id + "&status=eq.accepted&dm_status=";
@@ -129,35 +130,39 @@ export async function replyToCollaborator(
   try {
     const username = invite.media_owner_username?.trim().toLowerCase();
     const caption = invite.caption?.trim();
-    if (!username || !/^[a-z0-9._]{1,30}$/.test(username) || !caption || !await ready(db)) {
-      await mark("skipped"); return;
+    if (!username || !/^[a-z0-9._]{1,30}$/.test(username) || !caption || !await allowed()) {
+      await mark("skipped"); return "skipped";
     }
     const rows = await db("instagram_dm_settings?id=eq.true&select=tone,guidance,model", "GET");
     const settings = Array.isArray(rows) ? rows[0] : null;
     if (!validDmSettings(settings) || !hasDmInstructions(settings) || !geminiKey) {
       alerts?.add({ kind: "error", source: "opening:" + invite.media_id });
-      await mark("failed"); return;
+      await mark("failed"); return "failed";
     }
     const target = await contact(get, account, username);
-    if (!target) { await mark("skipped"); return; }
+    if (!target) { await mark("skipped"); return "skipped"; }
     const text = await generateCollabOpening(caption, geminiKey, settings.model, settings.tone, usedEmojis);
-    if (!text || await latestIncoming(get, target.threadId, target.senderId, username) !== target.incomingId || !await ready(db)) {
-      await mark("skipped"); return;
+    if (!text || await latestIncoming(get, target.threadId, target.senderId, username) !== target.incomingId || !await allowed()) {
+      await mark("skipped"); return "skipped";
     }
     // Claim before the irreversible call. A crash or timeout leaves an explicit unknown, never an automatic retry.
     const claim = await mark("unknown");
-    if (!Array.isArray(claim) || claim.length !== 1) return;
+    if (!Array.isArray(claim) || claim.length !== 1) return "unknown";
     sending = true;
     const id = await send(target.senderId, text);
-    await db(path + "eq.unknown", "PATCH", {
+    const confirmed = await db(path + "eq.unknown", "PATCH", {
       dm_status: "sent", dm_account_id: account, dm_sender_id: target.senderId, last_reply_id: id,
     });
+    if (!Array.isArray(confirmed) || confirmed.length !== 1) throw new Error("delivery_status_unconfirmed");
     alerts?.add({ kind: "sent", source: id, username, outgoing: text });
+    return "sent";
   } catch (err) {
     alerts?.add({ kind: "error", source: "opening:" + invite.media_id });
-    if (!sending) await mark("failed");
-    else if (err instanceof Error && err.message === "message_rejected") {
+    if (!sending) { await mark("failed"); return "failed"; }
+    if (err instanceof Error && err.message === "message_rejected") {
       await db(path + "eq.unknown", "PATCH", { dm_status: "failed" });
+      return "failed";
     }
+    return "unknown";
   }
 }

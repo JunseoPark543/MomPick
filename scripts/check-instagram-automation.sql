@@ -21,6 +21,10 @@ begin
     or has_column_privilege('service_role','public.instagram_collab_control','enabled','update')
     or has_function_privilege('authenticated','public.claim_instagram_collab(text)','execute')
     or has_function_privilege('anon','public.claim_instagram_collab(text)','execute')
+    or has_function_privilege('anon','public.claim_instagram_collab_now(text[])','execute')
+    or has_function_privilege('authenticated','public.claim_instagram_collab_now(text[])','execute')
+    or has_function_privilege('anon','public.claim_instagram_dm_now(text,text)','execute')
+    or has_function_privilege('authenticated','public.claim_instagram_dm_now(text,text)','execute')
     or has_function_privilege('authenticated','private.dispatch_instagram_job(text)','execute') then
     raise exception 'Unexpected privileges';
   end if;
@@ -44,6 +48,37 @@ set local role service_role;
 do $$ begin
   if public.claim_instagram_collab('101') <> 'closed' then raise exception 'OFF failed'; end if;
 end $$;
+
+savepoint manual_checks;
+insert into public.instagram_dm_events(message_id, sender_id, instagram_account_id, received_at, status)
+values ('old','alice','a',now()-interval '5 minutes','queued'),
+       ('latest','alice','a',now()-interval '1 minute','queued'),
+       ('other','bob','a',now()-interval '2 minutes','queued'),
+       ('late','eve','a',now()-interval '24 hours','queued'),
+       ('unknown','dave','a',now()-interval '8 minutes','unknown');
+do $$
+declare mid text;
+begin
+  if public.claim_instagram_collab_now(array['9001','9002']) <> 'claimed' then raise exception 'Manual claim failed'; end if;
+  if public.claim_instagram_collab_now(array['9002','9003']) <> 'duplicate'
+     or exists(select 1 from public.instagram_collab_attempts where media_id = '9003')
+    then raise exception 'Manual group not atomic'; end if;
+  foreach mid in array array['unknown','late','old','missing'] loop
+    if exists(select 1 from public.claim_instagram_dm_now('a',mid)) then raise exception 'Ineligible DM'; end if;
+  end loop;
+  if not exists(select 1 from public.claim_instagram_dm_now('a','latest') where sender_id='alice') then raise exception 'DM not claimed'; end if;
+  if exists(select 1 from public.claim_instagram_dm_now('a','latest')) then raise exception 'DM claimed twice'; end if;
+  if (select count(*) from public.instagram_dm_events where sender_id='alice' and status='processing') <> 2
+    or not exists(select 1 from public.instagram_dm_events where message_id='other' and status='queued')
+    then raise exception 'Wrong thread'; end if;
+  if exists(select 1 from public.instagram_dm_control where enabled)
+     or exists(select 1 from public.instagram_collab_control where enabled or followup_enabled)
+    then raise exception 'Manual run enabled automation'; end if;
+  update public.instagram_collab_control set retry_after = now() + interval '1 hour' where id;
+  if public.claim_instagram_collab_now(array['9003']) <> 'limited' then raise exception 'Manual backoff failed'; end if;
+end $$;
+rollback to savepoint manual_checks;
+
 set local role authenticated;
 set local request.jwt.claim.sub = 'd38ad8a3-cd86-4989-8ea3-840cc84e55bb';
 update public.instagram_collab_control set enabled = true where id and not enabled;
@@ -82,6 +117,7 @@ begin
   exception when unique_violation then null;
   end;
   if public.claim_instagram_collab('103') <> 'limited' then raise exception '24h limit failed'; end if;
+  if public.claim_instagram_collab_now(array['103']) <> 'limited' then raise exception 'Manual 24h limit failed'; end if;
 end $$;
 
 insert into public.instagram_dm_events(message_id, instagram_account_id, sender_id, received_at, status, updated_at)

@@ -2,13 +2,14 @@ import { instagramIncomingTexts, type InstagramIncomingText } from "../_shared/i
 import { generateCollabAction, generateGeminiReply, type GeminiMessage } from "../_shared/instagram-gemini.ts";
 import { formatDmInstructions, hasDmInstructions, validDmSettings } from "../_shared/instagram-dm-settings.ts";
 import { dailyReplyTimes, withinReplyHours } from "../_shared/instagram-dm-schedule.ts";
-import { processCollaborationInvites, type Db } from "./collaboration.ts";
+import { processCollaborationInvites, type Db, type Invite } from "./collaboration.ts";
 import { deliver, followupEnabled, replyToCollaborator, type Delivery } from "./collaboration-dm.ts";
+import { handleReplyNow, type ReplyOutcome } from "./reply-now.ts";
 import type { AlertSink } from "./alerts.ts";
 
 export type Config = {
   appSecret: string; accountId: string; metaToken: string; geminiKey: string;
-  supabaseUrl: string; serviceKey: string;
+  supabaseUrl: string; serviceKey: string; publishableKey?: string;
   alerts?: AlertSink;
 };
 
@@ -102,21 +103,29 @@ async function groupStatus(config: Config, event: InstagramIncomingText, cutoff:
   return Array.isArray(rows) && rows.length > 0;
 }
 
-async function processScheduled(config: Config, event: InstagramIncomingText, cutoff: string): Promise<void> {
+async function processConversation(
+  config: Config, event: InstagramIncomingText, cutoff: string, mode: "scheduled" | "manual",
+): Promise<ReplyOutcome> {
+  const manual = mode === "manual";
+  const allowed = () => manual || (withinReplyHours(Date.now()) && batchStillEnabled(config, cutoff));
+  async function stop(status: "expired" | "cancelled" | "queued"): Promise<ReplyOutcome> {
+    await groupStatus(config, event, cutoff, "processing", status);
+    return status === "cancelled" ? "skipped" : status;
+  }
   let sending = false;
   try {
-    if (!withinReplyHours(Date.now()) || !await batchStillEnabled(config, cutoff)) { await groupStatus(config, event, cutoff, "processing", "queued"); return; }
+    if (!await allowed()) return await stop("queued");
     const rows = await db(config, "instagram_dm_settings?id=eq.true&select=tone,guidance,model", "GET");
     const settings = Array.isArray(rows) ? rows[0] : null;
-    if (!validDmSettings(settings) || !hasDmInstructions(settings)) { await groupStatus(config, event, cutoff, "processing", "queued"); return; }
+    if (!validDmSettings(settings) || !hasDmInstructions(settings)) return await stop("queued");
     const history = await getMessages(config, event);
     const index = history.findIndex((message) => message.id === event.messageId);
     if (index < 0 || history[index].from?.id !== event.senderId || !history[index].message?.trim()) throw new Error("message_not_yet_visible");
     if (history.slice(0, index).some((message) => message.from?.id === config.accountId)) {
-      await groupStatus(config, event, cutoff, "processing", "cancelled"); return;
+      return await stop("cancelled");
     }
     if (history.slice(0, index).some((message) => message.from?.id === event.senderId && message.message?.trim())) {
-      await groupStatus(config, event, cutoff, "processing", "cancelled"); return;
+      return await stop("cancelled");
     }
     const store: Db = (path, method, body) => db(config, path, method, body);
     const previous = lastOutbound(history, index, config.accountId);
@@ -130,7 +139,7 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
     if (messages.at(-1)?.role !== "user") throw new Error("invalid_conversation");
     let delivery: Delivery;
     if (linked && previous) {
-      if (!await followupEnabled(store)) { await groupStatus(config, event, cutoff, "processing", "cancelled"); return; }
+      if (!manual && !await followupEnabled(store)) return await stop("cancelled");
       const incoming = history.slice(index, history.indexOf(previous)).reverse()
         .filter((m) => m.from?.id === event.senderId && m.message?.trim()).map((m) => m.message!);
       const action = await generateCollabAction(incoming, previous.message ?? "", config.geminiKey, settings.model, formatDmInstructions(settings));
@@ -143,20 +152,20 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
     const latestIndex = latest.findIndex((message) => message.id === event.messageId);
     if (latestIndex < 0 || latest[latestIndex].from?.id !== event.senderId || !latest[latestIndex].message?.trim()) throw new Error("message_not_yet_visible");
     if (latest.slice(0, latestIndex).some((message) => message.from?.id === config.accountId)) {
-      await groupStatus(config, event, cutoff, "processing", "cancelled"); return;
+      return await stop("cancelled");
     }
     if (latest.slice(0, latestIndex).some((message) => message.from?.id === event.senderId && message.message?.trim())) {
-      await groupStatus(config, event, cutoff, "processing", "cancelled"); return;
+      return await stop("cancelled");
     }
     if (linked && (lastOutbound(latest, latestIndex, config.accountId)?.id !== previous?.id ||
-      latest[latestIndex].message !== history[index].message || !await followupEnabled(store))) {
-      await groupStatus(config, event, cutoff, "processing", "cancelled"); return;
+      latest[latestIndex].message !== history[index].message || (!manual && !await followupEnabled(store)))) {
+      return await stop("cancelled");
     }
     if (Date.now() - event.timestamp >= 24 * 60 * 60 * 1000) {
-      await groupStatus(config, event, cutoff, "processing", "expired"); return;
+      return await stop("expired");
     }
-    if (!withinReplyHours(Date.now()) || !await batchStillEnabled(config, cutoff)) { await groupStatus(config, event, cutoff, "processing", "queued"); return; }
-    if (!await groupStatus(config, event, cutoff, "processing", "sending")) return;
+    if (!await allowed()) return await stop("queued");
+    if (!await groupStatus(config, event, cutoff, "processing", "sending")) return "skipped";
     sending = true;
     const id = await deliver(`${graph}/${config.accountId}/messages`, config.metaToken, event.senderId, delivery);
     if (linked && delivery.kind === "reply") {
@@ -168,13 +177,15 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
     config.alerts?.add(delivery.kind === "heart"
       ? { kind: "heart", source: event.messageId }
       : { kind: "sent", source: id, username: history[index].from?.username, outgoing: delivery.text });
+    return state;
   } catch (err) {
     config.alerts?.add({ kind: "error", source: "reply:" + event.messageId });
-    console.error("Instagram scheduled reply failed", sending ? "send_unconfirmed" : "processing_failed");
+    console.error("Instagram reply failed", sending ? "send_unconfirmed" : "processing_failed");
     try {
       const failure = err instanceof Error && err.message === "message_rejected" ? "failed" : "unknown";
       await groupStatus(config, event, cutoff, sending ? "sending" : "processing", sending ? failure : "queued", sending ? undefined : new Date(Date.now() + 5 * 60_000).toISOString());
-    } catch { /* preserve for review */ }
+      return sending ? failure : "queued";
+    } catch { return "unknown"; }
   }
 }
 
@@ -187,6 +198,14 @@ async function schedulerAuthorized(config: Config, job: string, supplied: string
     await validSignature(secret, new TextEncoder().encode(job + ":" + match[1]), match[2]);
 }
 
+function openConversation(config: Config, store: Db, invites: Invite[], usedEmojis: Set<string>, mode: "automatic" | "manual") {
+  return replyToCollaborator(
+    invites, store, (path, params) => graphGet(config, path, params), config.accountId, config.geminiKey,
+    (sender, text) => deliver(`${graph}/${config.accountId}/messages`, config.metaToken, sender, { kind: "reply", text }),
+    usedEmojis, config.alerts, mode,
+  );
+}
+
 async function scheduledTick(config: Config, request: Request): Promise<Response> {
   const job = request.headers.get("x-mompik-job");
   if (job !== "dm" && job !== "collaboration") return response(403);
@@ -196,11 +215,7 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
     const usedEmojis = new Set<string>();
     await processCollaborationInvites(
       store, `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`, config.metaToken,
-      (invites) => replyToCollaborator(
-        invites, store, (path, params) => graphGet(config, path, params), config.accountId, config.geminiKey,
-        (sender, text) => deliver(`${graph}/${config.accountId}/messages`, config.metaToken, sender, { kind: "reply", text }),
-        usedEmojis, config.alerts,
-      ),
+      (invites) => openConversation(config, store, invites, usedEmojis, "automatic"),
       config.alerts,
     );
     return response(200);
@@ -226,12 +241,21 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
     if (!item) break;
     if (typeof item.message_id !== "string" || typeof item.sender_id !== "string" || item.instagram_account_id !== config.accountId ||
       typeof item.received_at !== "string" || !Number.isFinite(Date.parse(item.received_at))) throw new Error("invalid_claim");
-    await processScheduled(config, { messageId: item.message_id, senderId: item.sender_id, accountId: item.instagram_account_id, timestamp: Date.parse(item.received_at), text: "" }, cutoff);
+    await processConversation(config, { messageId: item.message_id, senderId: item.sender_id, accountId: item.instagram_account_id, timestamp: Date.parse(item.received_at), text: "" }, cutoff, "scheduled");
   }
   return response(200);
 }
 
 export async function handleInstagramWebhook(request: Request, config: Config): Promise<Response> {
+  if (new URL(request.url).pathname.endsWith("/instagram-dm/reply-now")) {
+    const store: Db = (path, method, body) => db(config, path, method, body);
+    return handleReplyNow(request, config, {
+      store, endpoint: `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`,
+      get: (path, params) => graphGet(config, path, params),
+      open: (invites) => openConversation(config, store, invites, new Set(), "manual"),
+      reply: (event, cutoff) => processConversation(config, event, cutoff, "manual"),
+    });
+  }
   if (request.method !== "POST") return response(405);
   if (![config.supabaseUrl, config.serviceKey, config.accountId].every((value) => value?.trim())) return response(503);
   if (request.headers.has("x-mompik-scheduler-key")) {

@@ -7,7 +7,15 @@ function serviceKey(): string {
   try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default ?? ""; } catch { return ""; }
 }
 
-// Meta signs requests; JWT authentication is intentionally not used for this endpoint.
+function publishableKey(): string {
+  try {
+    const key = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}").default;
+    if (typeof key === "string" && key) return key;
+  } catch { /* fall back to the legacy public key */ }
+  return Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+}
+
+// The webhook and scheduler verify signatures. /reply-now verifies the admin JWT separately.
 Deno.serve(async (request) => {
   const config: Config = {
     appSecret: Deno.env.get("META_APP_SECRET") ?? "",
@@ -16,6 +24,7 @@ Deno.serve(async (request) => {
     geminiKey: Deno.env.get("GEMINI_API_KEY") ?? "",
     supabaseUrl: Deno.env.get("SUPABASE_URL") ?? "",
     serviceKey: serviceKey(),
+    publishableKey: publishableKey(),
   };
   const alerts = createAlerts((...args) => db(config, ...args), {
     token: Deno.env.get("INSTAGRAM_TELEGRAM_BOT_TOKEN") ?? "",
