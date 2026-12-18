@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 
+import { isCommercePreparing } from '@/constants/launch';
 import { colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { preventWebOverscroll } from '@/lib/preventWebOverscroll';
@@ -112,11 +113,13 @@ function RootNavigator() {
           <Stack.Screen name="profile/[field]" options={{ ...detailHeader, title: '' }} />
           <Stack.Screen name="checkout" options={{ ...detailHeader, title: '주문하기' }} />
           <Stack.Screen name="subscribe" options={{ ...detailHeader, title: '정기 구독' }} />
-          <Stack.Screen name="orders" options={{ ...detailHeader, title: '주문·구독 내역' }} />
-          <Stack.Screen name="sterilize/new" options={{ ...detailHeader, title: '살균 서비스 신청' }} />
-          <Stack.Screen name="sterilize/history" options={{ ...detailHeader, title: '살균 신청 내역' }} />
+          <Stack.Protected guard={!isCommercePreparing}>
+            <Stack.Screen name="orders" options={{ ...detailHeader, title: '주문·구독 내역' }} />
+            <Stack.Screen name="sterilize/new" options={{ ...detailHeader, title: '살균 서비스 신청' }} />
+            <Stack.Screen name="sterilize/history" options={{ ...detailHeader, title: '살균 신청 내역' }} />
+            <Stack.Screen name="perks" options={{ ...detailHeader, title: '숲 맘 특권' }} />
+          </Stack.Protected>
           <Stack.Screen name="coupons" options={{ ...detailHeader, title: '쿠폰함' }} />
-          <Stack.Screen name="perks" options={{ ...detailHeader, title: '숲 맘 특권' }} />
           <Stack.Screen name="settings" options={{ ...detailHeader, title: '설정' }} />
           <Stack.Screen name="level-up" options={{ ...detailHeader, title: '', presentation: 'modal' }} />
         </Stack.Protected>

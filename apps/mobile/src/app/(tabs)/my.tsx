@@ -7,6 +7,7 @@ import AppButton from '@/components/AppButton';
 import EmailLogin from '@/components/auth/EmailLogin';
 import GradeCard from '@/components/GradeCard';
 import TopBar from '@/components/TopBar';
+import { isCommercePreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { fromBirthMonthDate, monthsOld } from '@/lib/childAge';
@@ -16,15 +17,16 @@ import { useLevelCheck } from '@/lib/useLevelCheck';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-const MENU: { icon: IconName; label: string; href: Href }[] = [
+const MENU: { icon: IconName; label: string; href: Href; hidden?: boolean }[] = [
   { icon: 'create-outline', label: '내 정보 수정 (닉네임·아이·동네)', href: '/profile/edit' },
   { icon: 'ticket-outline', label: '쿠폰함', href: '/coupons' },
-  { icon: 'receipt-outline', label: '주문·정기 구독 내역', href: '/orders' },
+  { icon: 'receipt-outline', label: '주문·정기 구독 내역', href: '/orders', hidden: isCommercePreparing },
   { icon: 'chatbubbles-outline', label: '중고 채팅·거래', href: '/chats' },
-  { icon: 'shield-checkmark-outline', label: '살균 서비스 신청 내역', href: '/sterilize/history' },
-  { icon: 'gift-outline', label: '숲 맘 특권 (키즈카페·샘플박스)', href: '/perks' },
+  { icon: 'shield-checkmark-outline', label: '살균 서비스 신청 내역', href: '/sterilize/history', hidden: isCommercePreparing },
+  { icon: 'gift-outline', label: '숲 맘 특권 (키즈카페·샘플박스)', href: '/perks', hidden: isCommercePreparing },
   { icon: 'settings-outline', label: '설정 (차단 목록, 약관, 회원 탈퇴)', href: '/settings' },
 ];
+const visibleMenu = MENU.filter((item) => !item.hidden);
 
 type Badge = { badge: { name: string; emoji: string } | null };
 
@@ -118,7 +120,7 @@ function MemberView() {
       <GradeCard />
 
       <View style={styles.menu}>
-        {MENU.map((item) => (
+        {visibleMenu.map((item) => (
           <Pressable
             key={item.label}
             onPress={() => router.push(item.href)}
