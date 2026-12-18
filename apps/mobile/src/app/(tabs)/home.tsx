@@ -7,7 +7,7 @@ import GradeCard from '@/components/GradeCard';
 import DealTimer from '@/components/market/DealTimer';
 import ProductCard from '@/components/market/ProductCard';
 import TopBar from '@/components/TopBar';
-import { isCommercePreparing } from '@/constants/launch';
+import { areGradesVisible, isCommercePreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { PRODUCT_COLUMNS, type Product } from '@/lib/market';
@@ -88,7 +88,7 @@ export default function HomeScreen() {
       </TopBar>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {session ? (
+        {areGradesVisible && session ? (
           <View style={styles.gradeWrap}>
             <GradeCard onPress={null} />
           </View>

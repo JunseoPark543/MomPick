@@ -1,5 +1,6 @@
 "use client";
 
+import { isSterilizationEnabled } from "@mompick/shared";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -13,7 +14,7 @@ const MENU = [
   { href: "/reports", label: "신고" },
   { href: "/posts", label: "게시글" },
   { href: "/sellers", label: "입점업체" },
-  { href: "/sterilization", label: "살균 신청" },
+  ...(isSterilizationEnabled ? [{ href: "/sterilization", label: "살균 신청" }] : []),
   { href: "/orders", label: "주문" },
   { href: "/instagram", label: "인스타그램 DM" },
   { href: "/settings", label: "운영 설정" },

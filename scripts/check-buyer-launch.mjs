@@ -27,7 +27,8 @@ async function checkLaunch(browser) {
     const url = new URL(request.url());
     const pathname = decodeURIComponent(url.pathname);
     if (url.origin === origin && request.method() === 'GET') {
-      const file = path.resolve(root, '.' + (pathname === '/' ? '/index' : pathname));
+      const screen = /^\/legal\/(terms|privacy)$/.test(pathname) ? '/legal/[doc]' : pathname;
+      const file = path.resolve(root, '.' + (screen === '/' ? '/index' : screen));
       if (file.startsWith(root + path.sep)) {
         const target = existsSync(file + '.html') ? file + '.html' : file;
         if (existsSync(target)) return route.fulfill({ path: target });
@@ -43,13 +44,19 @@ async function checkLaunch(browser) {
           return route.fulfill({ json: profile });
         case 'GET /rest/v1/children':
           return route.fulfill({ json: [{ birth_month: '2026-06-01' }] });
-        case 'GET /rest/v1/grade_levels':
-          return route.fulfill({ json: [{ level: profile.level, name: '숲 맘', rule: { all: [] } }] });
-        case 'POST /rest/v1/rpc/refresh_my_level':
-          return route.fulfill({ json: { level: profile.level, previous_level: profile.level, metrics: {} } });
+        case 'GET /rest/v1/user_coupons': {
+          const expires_at = new Date(Date.now() + 86400000).toISOString();
+          const coupon = (id, name, kind, grant_level) => ({
+            id, expires_at, used_at: null, template: { name, kind, grant_level, value: 10, min_order: 0 },
+          });
+          return route.fulfill({ json: [
+            coupon('1', '일반 쿠폰', 'market_free_shipping', null),
+            coupon('2', '숲 맘 할인', 'used_fee_percent', 4),
+            coupon('3', '살균 쿠폰', 'sterilization_percent', null),
+          ] });
+        }
         case 'GET /rest/v1/posts':
         case 'GET /rest/v1/used_items':
-        case 'GET /rest/v1/user_badges':
           return route.fulfill({ json: [] });
       }
     }
@@ -63,29 +70,55 @@ async function checkLaunch(browser) {
   const open = (route) => page.goto(origin + route);
   const see = (text) => page.getByText(text, { exact: true }).first().waitFor();
   const tab = (name) => page.locator('a[role="tab"][href="/' + name + '"]').click();
+  const checkHidden = async () => assert.doesNotMatch(
+    await page.locator('body').innerText(),
+    /등급|Lv\.|씨앗 맘|싹트 맘|나무 맘|숲 맘|키즈카페|샘플박스|살균|수거 주소|주문·정기 구독 내역/,
+    page.url(),
+  );
+  for (const [doc, title] of [['terms', '이용약관'], ['privacy', '개인정보처리방침']]) {
+    await open('/legal/' + doc);
+    await see(title);
+    await checkHidden();
+  }
+  await open('/grades');
+  await page.waitForURL('**/home');
+  await see('동네 인기 글');
+  await checkHidden();
   await open('/community');
   await see('맘픽 동네모임');
+  await see('아직 글이 없어요. 첫 이야기를 들려주세요.');
+  await checkHidden();
   await tab('used');
   await see('직접 등록하기');
+  await checkHidden();
   await tab('market');
   await see('마켓 준비 중이에요');
+  await checkHidden();
   await tab('my');
   await page.getByLabel('이메일', { exact: true }).fill('qa@example.invalid');
   await page.getByLabel('비밀번호', { exact: true }).fill('local-test');
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await page.waitForURL('**/home');
+  await see(/개월 동기 인기 글/);
+  await checkHidden();
   await tab('my');
   await see(profile.nickname);
-  await see('최고 등급이에요!');
   for (const label of ['내 정보 수정 (닉네임·아이·동네)', '쿠폰함', '중고 채팅·거래', '설정 (차단 목록, 약관, 회원 탈퇴)', '로그아웃']) {
     await see(label);
   }
-  assert.doesNotMatch(await page.locator('body').innerText(), /주문·정기 구독 내역|살균 서비스 신청 내역|숲 맘 특권/);
+  await checkHidden();
+  await page.getByText('쿠폰함', { exact: true }).click();
+  await see('쓸 수 있는 쿠폰 2장');
+  await see('일반 쿠폰');
+  await see('맘픽 혜택 쿠폰');
+  await see('10% 할인');
+  await checkHidden();
 
-  for (const route of ['/orders?done=order', '/sterilize/history', '/sterilize/new', '/perks']) {
+  for (const route of ['/orders?done=order', '/sterilize/history', '/sterilize/new', '/perks', '/grades', '/level-up?level=4']) {
     await open(route);
     await page.waitForURL('**/home');
-    await see(profile.nickname + '님은');
+    await see(/개월 동기 인기 글/);
+    await checkHidden();
   }
   for (const route of ['/checkout', '/subscribe']) {
     await open(route);
@@ -98,7 +131,7 @@ async function checkLaunch(browser) {
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
   await checkLaunch(browser);
-  console.log('동네·중고 공개, 마이 메뉴, 마켓 준비 중 표시 및 직접 주소 이동 확인 완료');
+  console.log('동네·중고 공개, 마이·쿠폰함, 등급·살균 숨김, 약관·개인정보 안내, 마켓 준비 중 및 직접 주소 이동 확인 완료');
 } finally {
   await browser.close();
 }

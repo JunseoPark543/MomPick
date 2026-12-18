@@ -14,10 +14,10 @@ const pretendard = localFont({
 
 export const metadata: Metadata = {
   title: "맘픽 — 우리 동네 엄마들과 함께 키우는 육아",
-  description: "0~24개월 아이를 키우는 보호자를 위한 동네 육아 앱. 동네·동기 커뮤니티, 유아용품 중고거래, 이유식·육아용품 특가, 유아용품 살균 서비스를 한곳에서.",
+  description: "0~24개월 아이를 키우는 보호자를 위한 맘픽. 같은 동네, 같은 월령의 보호자와 육아 이야기를 나누고 중고 육아용품을 거래해요.",
   openGraph: {
     title: "맘픽 — 우리 동네 엄마들과 함께 키우는 육아",
-    description: "동네·동기 커뮤니티, 유아용품 중고거래, 육아용품 특가, 살균 서비스를 한곳에서.",
+    description: "동네·동기 커뮤니티에서 육아 이야기를 나누고 이웃과 중고 육아용품을 거래해요.",
     images: ["/logo.png"],
     locale: "ko_KR",
     type: "website",

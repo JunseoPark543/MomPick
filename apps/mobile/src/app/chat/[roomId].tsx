@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
+import { areGradesVisible } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import CouponPicker from '@/components/CouponPicker';
 import { useAuth } from '@/lib/auth';
@@ -144,6 +145,7 @@ export default function ChatRoomScreen() {
   // 안전결제 수수료 (서버와 같은 계산: 기본 수수료 → 등급 할인 → 수수료 쿠폰)
   const level = profile?.level ?? 0;
   const levelDiscount = settings.used_fee_discount_by_level[String(level)] ?? 0;
+  const discountLabel = areGradesVisible ? `Lv.${level} 등급 할인` : '수수료 할인';
   const baseFee = item ? Math.round(item.price * settings.used_safe_pay_fee_rate * (100 - levelDiscount) / 100) : 0;
   const fee = feeCoupon ? Math.round((baseFee * (100 - feeCoupon.template.value)) / 100) : baseFee;
 
@@ -201,7 +203,7 @@ export default function ChatRoomScreen() {
               <AppButton title={`앱 안 안전결제 (수수료 ${formatWon(fee)})`} variant="text" onPress={() => completeTrade('safe')} />
               <Text style={styles.feeHint}>
                 기본 수수료 {(settings.used_safe_pay_fee_rate * 100).toFixed(1)}%
-                {levelDiscount > 0 ? ` · Lv.${level} 등급 할인 ${levelDiscount}%` : ''} · 데모라 실제 결제는 되지 않아요
+                {levelDiscount > 0 ? ` · ${discountLabel} ${levelDiscount}%` : ''} · 데모라 실제 결제는 되지 않아요
               </Text>
               <CouponPicker kinds={['used_fee_percent']} value={feeCoupon} onChange={setFeeCoupon} />
             </>

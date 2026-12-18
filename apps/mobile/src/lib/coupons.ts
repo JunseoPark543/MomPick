@@ -1,3 +1,4 @@
+import { areGradesVisible, isSterilizationEnabled } from '@/constants/launch';
 import { formatNumber } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 
@@ -10,6 +11,7 @@ export type UserCoupon = {
   used_at: string | null;
   template: {
     name: string;
+    grant_level: number | null;
     kind: CouponKind;
     value: number;
     min_order: number;
@@ -24,15 +26,21 @@ export const COUPON_KIND_LABELS: Record<CouponKind, string> = {
   used_fee_percent: '안전결제 수수료 할인',
 };
 
-const COLUMNS = 'id, issued_at, expires_at, used_at, template:coupon_templates(name, kind, value, min_order, funded_by)';
+const COLUMNS = 'id, issued_at, expires_at, used_at, template:coupon_templates(name, grant_level, kind, value, min_order, funded_by)';
 
 // 내 쿠폰 (kinds 를 주면 그 종류 중 지금 쓸 수 있는 것만)
 export async function fetchMyCoupons(kinds?: CouponKind[]): Promise<UserCoupon[]> {
   let query = supabase.from('user_coupons').select(COLUMNS).order('expires_at');
   if (kinds) query = query.is('used_at', null).gt('expires_at', new Date().toISOString());
   const { data } = await query.returns<UserCoupon[]>();
-  const list = data ?? [];
-  return kinds ? list.filter((c) => kinds.includes(c.template.kind)) : list;
+  return (data ?? [])
+    .filter(({ template }) => template && (isSterilizationEnabled || template.kind !== 'sterilization_percent'))
+    .filter(({ template }) => !kinds || kinds.includes(template.kind))
+    .map((coupon) => {
+      // 이미 받은 쿠폰은 이름에 포함된 등급만 가리고 할인액·기한은 유지한다.
+      if (areGradesVisible || coupon.template.grant_level == null) return coupon;
+      return { ...coupon, template: { ...coupon.template, name: '맘픽 혜택 쿠폰' } };
+    });
 }
 
 export function couponBenefit(c: UserCoupon): string {

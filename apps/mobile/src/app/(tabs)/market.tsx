@@ -7,7 +7,7 @@ import CommerceComingSoon from '@/components/CommerceComingSoon';
 import DealTimer from '@/components/market/DealTimer';
 import ProductCard from '@/components/market/ProductCard';
 import TopBar from '@/components/TopBar';
-import { isCommercePreparing } from '@/constants/launch';
+import { isCommercePreparing, isSterilizationEnabled } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { MARKET_CATEGORIES, PRODUCT_COLUMNS, type Product, type ProductCategory } from '@/lib/market';
 import { useRequireLogin } from '@/lib/requireLogin';
@@ -86,6 +86,7 @@ function MarketCatalog() {
         }>
         <View style={styles.categoryGrid}>
           {MARKET_CATEGORIES.map((c) => {
+            if (c.value === 'sterilize' && !isSterilizationEnabled) return null;
             const selected = c.value === category;
             return (
               <Pressable
@@ -107,11 +108,13 @@ function MarketCatalog() {
 
         {!category && !keyword ? (
           <>
-            <Pressable style={styles.banner} onPress={() => requireLogin(() => router.push('/sterilize/new'))}>
-              <Text style={styles.bannerSmall}>맘픽 살균 서비스</Text>
-              <Text style={styles.bannerTitle}>유모차·카시트{'\n'}집 앞 수거 살균</Text>
-              <Text style={styles.bannerHint}>나무 맘 등급 조건이에요 · 신청하기 →</Text>
-            </Pressable>
+            {isSterilizationEnabled && (
+              <Pressable style={styles.banner} onPress={() => requireLogin(() => router.push('/sterilize/new'))}>
+                <Text style={styles.bannerSmall}>맘픽 살균 서비스</Text>
+                <Text style={styles.bannerTitle}>유모차·카시트{'\n'}집 앞 수거 살균</Text>
+                <Text style={styles.bannerHint}>신청하기 →</Text>
+              </Pressable>
+            )}
 
             {deals.length > 0 ? (
               <>

@@ -1,6 +1,6 @@
 "use client";
 
-import { PRODUCT_CATEGORY_LABELS, label } from "@mompick/shared";
+import { PRODUCT_CATEGORY_LABELS, areGradesVisible, label } from "@mompick/shared";
 import Link from "next/link";
 
 import { Badge, Empty, ErrorText, Loading, PageTitle, Table, Td } from "@/components/ui";
@@ -42,7 +42,7 @@ export default function ProductsPage() {
     <>
       <PageTitle
         title="상품"
-        description="상품을 누르면 수정할 수 있어요. '나무 맘 먼저(선구매)' 지정과 노출 순서는 맘픽 운영팀이 정해요."
+        description="상품을 누르면 수정할 수 있어요. 상품 노출 순서는 맘픽 운영팀이 정해요."
         right={
           <Link href="/products/new" className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
             + 상품 등록
@@ -77,7 +77,7 @@ export default function ProductsPage() {
                 <div className="flex flex-wrap gap-1">
                   {p.is_active ? <Badge tone="green">판매 중</Badge> : <Badge>판매 중지</Badge>}
                   {p.is_deal ? <Badge tone="brand">특가</Badge> : null}
-                  {p.early_access ? <Badge tone="green">나무 맘 먼저</Badge> : null}
+                  {areGradesVisible && p.early_access ? <Badge tone="green">나무 맘 먼저</Badge> : null}
                   {p.subscribable ? <Badge tone="blue">정기 구독</Badge> : null}
                 </div>
               </Td>

@@ -1,6 +1,6 @@
 "use client";
 
-import { PRODUCT_CATEGORY_LABELS } from "@mompick/shared";
+import { PRODUCT_CATEGORY_LABELS, areGradesVisible } from "@mompick/shared";
 import { useParams, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -235,9 +235,11 @@ export default function ProductFormPage() {
                 </div>
               </div>
             ) : null}
-            <p className="text-xs text-muted">
-              선구매(나무 맘 이상 오픈 30분 전 구매): {form.early_access ? "지정됨" : "지정 안 됨"} — 맘픽 운영팀이 정해요.
-            </p>
+            {areGradesVisible && (
+              <p className="text-xs text-muted">
+                선구매 {form.early_access ? "지정됨" : "지정 안 됨"} · 맘픽 운영팀이 정해요.
+              </p>
+            )}
           </Card>
 
           <div className="flex gap-2">

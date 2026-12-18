@@ -3,7 +3,7 @@ import Image from "next/image";
 
 import PartnerVisitTracker from "@/components/PartnerVisitTracker";
 import { SELLER_SIGNUP_URL } from "@/lib/links";
-import { visual } from "@/lib/photos";
+import { photo } from "@/lib/photos";
 
 export const metadata: Metadata = {
   title: "맘픽 입점 안내 — 0~24개월 부모가 모이는 곳에서 판매하세요",
@@ -16,12 +16,12 @@ const WHY = [
     text: "맘픽 회원은 0~24개월 아이를 키우는 보호자예요. 아이 월령과 동네를 바탕으로 지금 필요한 상품을 만나게 돼요.",
   },
   {
-    title: "다시 찾게 만드는 등급 혜택",
-    text: "등급이 오르면 쿠폰이 지급되고, 이유식·기저귀는 정기 구독으로 꾸준히 주문할 수 있어요.",
+    title: "상품별 정기 구독 설정",
+    text: "이유식이나 기저귀처럼 자주 사는 상품은 정기 구독을 받을지 미리 정할 수 있어요.",
   },
   {
     title: "오늘의 특가",
-    text: "판매자 센터에서 특가 가격과 기간을 제안할 수 있어요. 인기 특가는 단골 등급에게 먼저 열려 오픈 때마다 관심이 모여요.",
+    text: "판매자 센터에서 상품별로 특가 가격과 기간을 제안할 수 있어요.",
   },
 ];
 
@@ -39,7 +39,7 @@ const FEATURES = [
 ];
 
 export default function PartnersPage() {
-  const hero = visual("partners", "포장을 마친 육아용품", { src: "/screens/market.jpg", width: 600, height: 675 });
+  const hero = photo("partners", "포장을 마친 육아용품");
 
   return (
     <div className="mx-auto max-w-[1100px] px-6">
@@ -51,12 +51,12 @@ export default function PartnersPage() {
           모이는 곳에서 판매하세요
         </h1>
         <p className="mt-6 max-w-[560px] text-[18px] leading-[1.75] text-sub md:text-[20px]">
-          이유식, 기저귀, 물티슈, 목욕·수유용품, 장난감까지. 맘픽 판매자 센터에서 신청부터 판매까지 바로 시작할 수 있어요.
+          이유식, 기저귀, 물티슈, 목욕·수유용품, 장난감까지. 마켓 오픈을 준비하고 있어요. 지금 판매자 센터에서 입점을 신청할 수 있어요.
         </p>
         <ApplyLink className="mt-10" primary />
       </section>
 
-      {hero.kind === "photo" ? (
+      {hero ? (
         <div className="relative mb-24 aspect-[27/11] overflow-hidden rounded-[24px] bg-soft">
           <Image src={hero.src} alt={hero.alt} fill sizes="1100px" className="object-cover" priority />
         </div>

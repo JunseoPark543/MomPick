@@ -7,7 +7,7 @@ import AppButton from '@/components/AppButton';
 import EmailLogin from '@/components/auth/EmailLogin';
 import GradeCard from '@/components/GradeCard';
 import TopBar from '@/components/TopBar';
-import { isCommercePreparing } from '@/constants/launch';
+import { areGradesVisible, arePerksVisible, isCommercePreparing, isSterilizationEnabled } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { fromBirthMonthDate, monthsOld } from '@/lib/childAge';
@@ -22,8 +22,8 @@ const MENU: { icon: IconName; label: string; href: Href; hidden?: boolean }[] = 
   { icon: 'ticket-outline', label: '쿠폰함', href: '/coupons' },
   { icon: 'receipt-outline', label: '주문·정기 구독 내역', href: '/orders', hidden: isCommercePreparing },
   { icon: 'chatbubbles-outline', label: '중고 채팅·거래', href: '/chats' },
-  { icon: 'shield-checkmark-outline', label: '살균 서비스 신청 내역', href: '/sterilize/history', hidden: isCommercePreparing },
-  { icon: 'gift-outline', label: '숲 맘 특권 (키즈카페·샘플박스)', href: '/perks', hidden: isCommercePreparing },
+  { icon: 'shield-checkmark-outline', label: '살균 서비스 신청 내역', href: '/sterilize/history', hidden: !isSterilizationEnabled },
+  { icon: 'gift-outline', label: '숲 맘 특권 (키즈카페·샘플박스)', href: '/perks', hidden: !arePerksVisible },
   { icon: 'settings-outline', label: '설정 (차단 목록, 약관, 회원 탈퇴)', href: '/settings' },
 ];
 const visibleMenu = MENU.filter((item) => !item.hidden);
@@ -78,6 +78,7 @@ function MemberView() {
   // 마이 탭에 올 때마다 등급·배지를 다시 계산한다
   useFocusEffect(
     useCallback(() => {
+      if (!areGradesVisible) return;
       levelCheck().then(() =>
         supabase
           .from('user_badges')
@@ -104,7 +105,7 @@ function MemberView() {
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </View>
-        {badges.length > 0 ? (
+        {areGradesVisible && badges.length > 0 ? (
           <View style={styles.badges}>
             {badges.map((b) =>
               b.badge ? (
@@ -117,7 +118,7 @@ function MemberView() {
         ) : null}
       </Pressable>
 
-      <GradeCard />
+      {areGradesVisible && <GradeCard />}
 
       <View style={styles.menu}>
         {visibleMenu.map((item) => (

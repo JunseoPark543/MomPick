@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import ProductThumb from '@/components/ProductThumb';
+import { areGradesVisible } from '@/constants/launch';
 import { colors } from '@/constants/theme';
 import { formatNumber, formatWon } from '@/lib/format';
 import { discountRate, type Product } from '@/lib/market';
@@ -22,7 +23,7 @@ export default function ProductCard({ product, width }: Props) {
       style={({ pressed }) => [styles.card, width ? { width } : styles.fill, pressed && styles.pressed]}>
       <View>
         <ProductImage product={product} />
-        {product.early_access ? (
+        {areGradesVisible && product.early_access ? (
           <View style={styles.earlyBadge}>
             <Text style={styles.earlyText}>나무 맘 먼저</Text>
           </View>

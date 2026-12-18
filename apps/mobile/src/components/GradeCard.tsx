@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { isCommercePreparing } from '@/constants/launch';
+import { arePerksVisible } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { conditionsFor, fetchGradeLevels, type GradeLevel } from '@/lib/grades';
 import { useProfile } from '@/lib/profile';
@@ -56,7 +56,7 @@ export default function GradeCard({ onPress = () => router.push('/grades') }: Pr
         </View>
       ) : current ? (
         <Text style={styles.conditionText}>
-          최고 등급이에요!{!isCommercePreparing && ' 숲 맘 특권을 누려 보세요.'}
+          최고 등급이에요!{arePerksVisible && ' 숲 맘 특권을 누려 보세요.'}
         </Text>
       ) : null}
     </>

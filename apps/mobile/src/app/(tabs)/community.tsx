@@ -9,6 +9,7 @@ import {
 import { CommunityIntro, GradeBanner } from '@/components/community/CommunityIntro';
 import PostCard from '@/components/community/PostCard';
 import TopBar from '@/components/TopBar';
+import { areGradesVisible } from '@/constants/launch';
 import { colors } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { fromBirthMonthDate } from '@/lib/childAge';
@@ -91,9 +92,10 @@ export default function CommunityScreen() {
   const title = search ? `‘${search}’ 검색 결과` : category ? `${CATEGORY_LABELS[category]} 글` : titles[feed];
 
   function renderHighlights() {
+    if (!areGradesVisible && popularPosts.length === 0) return null;
     return (
       <View>
-        <GradeBanner />
+        {areGradesVisible && <GradeBanner />}
         {popularPosts.length > 0 && (
           <View>
             <View style={styles.sectionHeading}>

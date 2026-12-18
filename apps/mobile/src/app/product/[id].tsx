@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AppButton from '@/components/AppButton';
 import DealTimer from '@/components/market/DealTimer';
 import { ProductImage } from '@/components/market/ProductCard';
-import { isCommercePreparing } from '@/constants/launch';
+import { areGradesVisible, isCommercePreparing } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { formatCountdown, formatNumber, formatWon } from '@/lib/format';
@@ -99,12 +99,11 @@ function ProductDetail() {
           {deal.kind === 'upcoming' ? (
             <View style={[styles.dealBox, styles.upcomingBox]}>
               <Text style={styles.dealLabel}>
-                {deal.earlyForMe ? '나무 맘 선구매까지' : '특가 오픈까지'} {formatCountdown(deal.myOpensAt - now)}
+                {areGradesVisible && deal.earlyForMe ? '나무 맘 선구매까지' : '특가 오픈까지'} {formatCountdown(deal.myOpensAt - now)}
               </Text>
-              {product.early_access && !deal.earlyForMe ? (
+              {areGradesVisible && product.early_access && !deal.earlyForMe ? (
                 <Text style={styles.earlyHint}>
-                  나무 맘부터 {settings.early_access_minutes}분 먼저 살 수 있어요.{'\n'}
-                  살균 서비스 이용 + 베스트 글 선정으로 나무 맘이 될 수 있어요.
+                  나무 맘부터 {settings.early_access_minutes}분 먼저 살 수 있어요.
                 </Text>
               ) : null}
             </View>

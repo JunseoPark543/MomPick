@@ -35,7 +35,7 @@ export default function CouponsScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.section}>쓸 수 있는 쿠폰 {usable.length}장</Text>
-      {usable.length === 0 ? <Text style={styles.empty}>등급이 오르면 쿠폰이 지급돼요.</Text> : null}
+      {usable.length === 0 ? <Text style={styles.empty}>지금 쓸 수 있는 쿠폰이 없어요.</Text> : null}
       {usable.map((c) => (
         <CouponCard key={c.id} coupon={c} />
       ))}

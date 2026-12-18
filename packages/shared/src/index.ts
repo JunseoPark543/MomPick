@@ -5,6 +5,7 @@ import type { Database as GeneratedDatabase } from './database.types';
 
 export type { Json, Tables, TablesInsert, TablesUpdate } from './database.types';
 export * from './labels';
+export { areGradesVisible, isSterilizationEnabled } from './launch';
 export { getDailyWebVisitKey } from './webVisit';
 
 type Public = GeneratedDatabase['public'];

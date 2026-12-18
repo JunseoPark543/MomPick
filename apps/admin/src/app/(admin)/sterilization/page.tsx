@@ -1,6 +1,7 @@
 "use client";
 
-import { STERILIZE_ITEM_LABELS, STERILIZE_STATUS_LABELS, label } from "@mompick/shared";
+import { STERILIZE_ITEM_LABELS, STERILIZE_STATUS_LABELS, isSterilizationEnabled, label } from "@mompick/shared";
+import { redirect } from "next/navigation";
 import { useState } from "react";
 
 import { Badge, Button, Empty, ErrorText, Loading, PageTitle, Table, Td, type Tone } from "@/components/ui";
@@ -32,8 +33,12 @@ const STATUSES = ["requested", "scheduled", "done", "cancelled"];
 
 type Filter = "open" | "all";
 
-// 살균 신청: 수거 일정 잡기 → 완료 (데모: 실제 수거 연동 없음)
 export default function SterilizationPage() {
+  if (!isSterilizationEnabled) redirect("/");
+  return <SterilizationRequests />;
+}
+
+function SterilizationRequests() {
   const [filter, setFilter] = useState<Filter>("open");
   const [actionError, setActionError] = useState("");
   const { data, error, loading, reload } = useLoad<Request[]>(async () => {

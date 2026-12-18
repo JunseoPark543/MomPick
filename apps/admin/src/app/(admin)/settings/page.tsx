@@ -1,6 +1,6 @@
 "use client";
 
-import { COUPON_KIND_LABELS, FUNDED_BY_LABELS, label, type Json } from "@mompick/shared";
+import { COUPON_KIND_LABELS, FUNDED_BY_LABELS, areGradesVisible, isSterilizationEnabled, label, type Json } from "@mompick/shared";
 import { useRef, useState } from "react";
 
 import { Badge, Button, Card, ErrorText, Loading, PageTitle } from "@/components/ui";
@@ -23,6 +23,11 @@ type Coupon = {
 
 type Data = { settings: Setting[]; grades: Grade[]; coupons: Coupon[] };
 
+const hiddenSettings = new Set([
+  ...(!areGradesVisible ? ["early_access_min_level", "early_access_minutes", "used_fee_discount_by_level", "perk_min_level"] : []),
+  ...(!isSterilizationEnabled ? ["sterilization_price_per_item"] : []),
+]);
+
 // 운영 설정: 설정값 / 등급 조건 / 쿠폰 켜기·끄기 (모두 앱에 바로 반영, 변경은 작업 기록에 남음)
 export default function SettingsPage() {
   const [actionError, setActionError] = useState("");
@@ -33,13 +38,19 @@ export default function SettingsPage() {
     const sb = supabase();
     const [settings, grades, coupons] = await Promise.all([
       sb.from("app_settings").select("key, value, description").order("key"),
-      sb.from("grade_levels").select("level, name, emoji, description, rule").order("level"),
+      areGradesVisible ? sb.from("grade_levels").select("level, name, emoji, description, rule").order("level") : null,
       sb
         .from("coupon_templates")
         .select("id, name, kind, value, min_order, grant_level, funded_by, seller_share_pct, is_active")
         .order("grant_level"),
     ]);
-    return { settings: unwrap(settings), grades: unwrap(grades), coupons: unwrap(coupons) };
+    return {
+      settings: unwrap(settings).filter((s) => !hiddenSettings.has(s.key)),
+      grades: grades ? unwrap(grades) : [],
+      coupons: unwrap(coupons).filter(
+        (c) => (areGradesVisible || c.grant_level === null) && (isSterilizationEnabled || c.kind !== "sterilization_percent"),
+      ),
+    };
   });
 
   async function run(action: PromiseLike<{ error: { message: string } | null }>, message: string) {
@@ -158,59 +169,63 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          <section>
-            <h2 className="mb-3 text-lg font-bold">등급 조건</h2>
-            <p className="mb-3 text-sm text-muted">
-              조건 규칙 형식: {"{"}&quot;all&quot;: [...]{"}"} 은 모두 만족, {"{"}&quot;any&quot;: [...]{"}"} 은 하나만 만족. 항목은{" "}
-              {"{"}&quot;metric&quot;: &quot;food_orders&quot;, &quot;min&quot;: 1{"}"} 처럼 적어요.
-            </p>
-            <div className="grid gap-3 lg:grid-cols-2">
-              {data.grades.map((g) => (
-                <GradeCard
-                  key={g.level}
-                  grade={g}
-                  onSave={(description, ruleText) => {
-                    const rule = parseJson(ruleText);
-                    if (rule !== undefined) {
-                      run(
-                        supabase().from("grade_levels").update({ description, rule }).eq("level", g.level),
-                        `Lv.${g.level} ${g.name} 조건을 저장했어요.`,
-                      );
-                    }
-                  }}
-                />
-              ))}
-            </div>
-          </section>
+          {areGradesVisible && (
+            <section>
+              <h2 className="mb-3 text-lg font-bold">등급 조건</h2>
+              <p className="mb-3 text-sm text-muted">
+                조건 규칙 형식: {"{"}&quot;all&quot;: [...]{"}"} 은 모두 만족, {"{"}&quot;any&quot;: [...]{"}"} 은 하나만 만족. 항목은{" "}
+                {"{"}&quot;metric&quot;: &quot;food_orders&quot;, &quot;min&quot;: 1{"}"} 처럼 적어요.
+              </p>
+              <div className="grid gap-3 lg:grid-cols-2">
+                {data.grades.map((g) => (
+                  <GradeCard
+                    key={g.level}
+                    grade={g}
+                    onSave={(description, ruleText) => {
+                      const rule = parseJson(ruleText);
+                      if (rule !== undefined) {
+                        run(
+                          supabase().from("grade_levels").update({ description, rule }).eq("level", g.level),
+                          `Lv.${g.level} ${g.name} 조건을 저장했어요.`,
+                        );
+                      }
+                    }}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
-          <section>
-            <h2 className="mb-3 text-lg font-bold">등급 쿠폰</h2>
-            <div className="space-y-2">
-              {data.coupons.map((c) => (
-                <Card key={c.id} className="flex flex-wrap items-center gap-3 !p-4">
-                  <Badge tone="brand">{c.grant_level ? `Lv.${c.grant_level}` : "수동"}</Badge>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{c.name}</p>
-                    <p className="text-xs text-muted">
-                      {label(COUPON_KIND_LABELS, c.kind)} · {c.kind.endsWith("percent") ? `${c.value}%` : `${c.value.toLocaleString()}원`}
-                      {c.min_order > 0 ? ` · ${c.min_order.toLocaleString()}원 이상` : ""} · {label(FUNDED_BY_LABELS, c.funded_by)}
-                      {c.funded_by !== "platform" ? ` (업체 ${c.seller_share_pct}%)` : ""}
-                    </p>
-                  </div>
-                  <Button
-                    variant={c.is_active ? "secondary" : "primary"}
-                    onClick={() =>
-                      run(
-                        supabase().from("coupon_templates").update({ is_active: !c.is_active }).eq("id", c.id),
-                        `'${c.name}' 을(를) ${c.is_active ? "껐어요. 새로 지급되지 않아요" : "켰어요"}.`,
-                      )
-                    }>
-                    {c.is_active ? "끄기" : "켜기"}
-                  </Button>
-                </Card>
-              ))}
-            </div>
-          </section>
+          {data.coupons.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-lg font-bold">쿠폰</h2>
+              <div className="space-y-2">
+                {data.coupons.map((c) => (
+                  <Card key={c.id} className="flex flex-wrap items-center gap-3 !p-4">
+                    <Badge tone="brand">{c.grant_level ? `Lv.${c.grant_level}` : "수동"}</Badge>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">{c.name}</p>
+                      <p className="text-xs text-muted">
+                        {label(COUPON_KIND_LABELS, c.kind)} · {c.kind.endsWith("percent") ? `${c.value}%` : `${c.value.toLocaleString()}원`}
+                        {c.min_order > 0 ? ` · ${c.min_order.toLocaleString()}원 이상` : ""} · {label(FUNDED_BY_LABELS, c.funded_by)}
+                        {c.funded_by !== "platform" ? ` (업체 ${c.seller_share_pct}%)` : ""}
+                      </p>
+                    </div>
+                    <Button
+                      variant={c.is_active ? "secondary" : "primary"}
+                      onClick={() =>
+                        run(
+                          supabase().from("coupon_templates").update({ is_active: !c.is_active }).eq("id", c.id),
+                          `'${c.name}' 을(를) ${c.is_active ? "껐어요. 새로 지급되지 않아요" : "켰어요"}.`,
+                        )
+                      }>
+                      {c.is_active ? "끄기" : "켜기"}
+                    </Button>
+                  </Card>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       ) : null}
     </>
