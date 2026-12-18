@@ -17,7 +17,6 @@ import { useProfile } from '@/lib/profile';
 import { useRequireLogin } from '@/lib/requireLogin';
 import { useCommunityPosts } from '@/lib/useCommunityPosts';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro bundles local images from a static require.
 const headerLogo = require('../../../assets/images/logo-header.png');
 
 const POSTS_BEFORE_HIGHLIGHTS = 5;

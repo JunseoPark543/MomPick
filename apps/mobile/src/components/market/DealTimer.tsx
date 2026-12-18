@@ -9,7 +9,7 @@ type Props = {
 
 // '02:15:09 남음' 처럼 1초마다 줄어드는 시계
 export default function DealTimer({ endsAt }: Props) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);

@@ -17,12 +17,10 @@ type UsageFilter = typeof usageFilters[number];
 const sampleItems = [
   {
     name: '아기 플레이짐', usage: '사용 중', category: '놀이 매트',
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro resolves bundled image files at build time.
     photo: require('../../../assets/images/used-play-gym.webp'),
   },
   {
     name: '원목 액티비티 큐브', usage: '정리 후보', category: '원목 완구',
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro resolves bundled image files at build time.
     photo: require('../../../assets/images/used-activity-cube.webp'),
   },
 ] as const;

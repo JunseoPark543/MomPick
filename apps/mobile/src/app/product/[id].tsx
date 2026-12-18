@@ -31,7 +31,7 @@ function ProductDetail() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
     supabase

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 
 import { useAuth } from '@/lib/auth';
 import { refreshMyLevel, type LevelResult, type Metrics } from '@/lib/grades';
@@ -38,14 +38,10 @@ export function ProfileProvider({ children }: PropsWithChildren) {
   const [childBirthMonth, setChildBirthMonth] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const activeUser = useRef(userId);
 
   const refresh = useCallback(async () => {
-    if (!userId) {
-      setProfile(null);
-      setChildBirthMonth(null);
-      setMetrics(null);
-      return;
-    }
+    if (!userId) return;
 
     const [profileResult, childResult] = await Promise.all([
       supabase
@@ -55,6 +51,8 @@ export function ProfileProvider({ children }: PropsWithChildren) {
         .single<Profile>(),
       supabase.from('children').select('birth_month').order('created_at').limit(1).maybeSingle(),
     ]);
+    // 로그아웃하거나 계정을 바꾼 뒤에 도착한 이전 회원의 응답은 버린다.
+    if (activeUser.current !== userId) return;
     setProfile(profileResult.data ?? null);
     setChildBirthMonth(childResult.data?.birth_month ?? null);
   }, [userId]);
@@ -62,7 +60,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
   const checkLevel = useCallback(async () => {
     if (!userId) return null;
     const result = await refreshMyLevel();
-    if (!result) return null;
+    if (!result || activeUser.current !== userId) return null;
     setMetrics(result.metrics);
     if (result.level !== result.previous_level) {
       setProfile((prev) => (prev ? { ...prev, level: result.level } : prev));
@@ -72,11 +70,19 @@ export function ProfileProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let cancelled = false;
+    activeUser.current = userId;
     refresh().then(() => {
-      if (!cancelled) setLoadedUserId(userId);
+      if (cancelled) return;
+      if (!userId) {
+        setProfile(null);
+        setChildBirthMonth(null);
+      }
+      setMetrics(null);
+      setLoadedUserId(userId);
     });
     return () => {
       cancelled = true;
+      activeUser.current = null;
     };
   }, [refresh, userId]);
 

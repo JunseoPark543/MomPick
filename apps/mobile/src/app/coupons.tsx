@@ -8,17 +8,29 @@ import { formatNumber } from '@/lib/format';
 
 // 쿠폰함: 쓸 수 있는 쿠폰과 사용·만료된 쿠폰
 export default function CouponsScreen() {
-  const [coupons, setCoupons] = useState<UserCoupon[]>([]);
+  const [usable, setUsable] = useState<UserCoupon[]>([]);
+  const [past, setPast] = useState<UserCoupon[]>([]);
 
   useFocusEffect(
     useCallback(() => {
-      fetchMyCoupons().then(setCoupons);
+      let active = true;
+      fetchMyCoupons().then((coupons) => {
+        if (!active) return;
+        const now = Date.now();
+        const available: UserCoupon[] = [];
+        const usedOrExpired: UserCoupon[] = [];
+        for (const coupon of coupons) {
+          if (!coupon.used_at && new Date(coupon.expires_at).getTime() > now) available.push(coupon);
+          else usedOrExpired.push(coupon);
+        }
+        setUsable(available);
+        setPast(usedOrExpired);
+      });
+      return () => {
+        active = false;
+      };
     }, []),
   );
-
-  const now = Date.now();
-  const usable = coupons.filter((c) => !c.used_at && new Date(c.expires_at).getTime() > now);
-  const past = coupons.filter((c) => !usable.includes(c));
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
