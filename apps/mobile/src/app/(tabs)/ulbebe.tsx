@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState, type ElementRef } from 'react
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import TopBar from '@/components/TopBar';
+import UlbebeComingSoon from '@/components/UlbebeComingSoon';
+import { isUlbebePreparing } from '@/constants/launch';
 import { colors } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { BOARD_LABELS, CATEGORY_LABELS } from '@/lib/posts';
@@ -16,6 +18,10 @@ type DisplayMessage = ChatMessage & { link?: { type: 'community' | 'used'; id: s
 type ProductPhoto = { uri: string; imageBase64: string };
 
 export default function UlbebeScreen() {
+  return isUlbebePreparing ? <UlbebeComingSoon /> : <UlbebeChatScreen />;
+}
+
+function UlbebeChatScreen() {
   const { session, isLoading } = useAuth();
   const [availability, setAvailability] = useState<'checking' | 'enabled' | 'disabled' | 'error'>('checking');
   const [focused, setFocused] = useState(false);
