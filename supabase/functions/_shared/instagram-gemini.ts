@@ -18,7 +18,37 @@ export function generateGeminiReply(messages: GeminiMessage[], apiKey: string, m
   return generateText(messages, apiKey, model, [customInstructions, instructions].filter(Boolean).join("\n\n"));
 }
 
-export async function generateCollabOpening(caption: string, apiKey: string, model: string, tone: string): Promise<string | null> {
+const openingEmojis: [RegExp, string[]][] = [
+  [/고생|수고|애쓰|애썼|힘드|힘들|토닥/, ["🫶🏻🤍", "🌷", "🤍"]],
+  [/축하|기념|졸업/, ["🎉🩷", "🥳", "👏🏻💕"]],
+  [/미소|방긋|웃음|웃는|웃어/, ["😊💕", "🥹🩷", "😍"]],
+  [/봄|꽃|햇살|나들이|산책|소풍/, ["🌷🤍", "🌼", "☀️💛"]],
+  [/반전|깜짝|장난|개구쟁이|ㅎㅎ|ㅋㅋ/, ["🤭🩷", "😆💕", "🤭"]],
+];
+const emojiKey = (emoji: string) => emoji.replace(/[\s\uFE0F\p{Emoji_Modifier}]/gu, "");
+
+// Keep the model's words and distinctive endings. Vary its usual default even on single-invite runs.
+function varyOpeningEmoji(reply: string, used: Set<string>): string {
+  const ending = /(?:\p{Extended_Pictographic}[\uFE0F\u200D\p{Emoji_Modifier} \t]*)+$/u.exec(reply);
+  if (!ending || !ending.index) return reply;
+  const original = emojiKey(ending[0]);
+  if (original !== "🥰🫶" && !used.has(original)) {
+    used.add(original);
+    return reply;
+  }
+  const words = reply.slice(0, ending.index);
+  const choices = openingEmojis.find(([pattern]) => pattern.test(words))?.[1]
+    ?? ["🥰🫶🏻", "🩷", "🥹💕", "🥰", "🫶🏻", "😍", "💗", "☺️✨"];
+  const start = Array.from(words).reduce((sum, char) => sum + char.charCodeAt(0), 0) % choices.length;
+  const options = [...choices.slice(start), ...choices.slice(0, start), "🩷", "🫶🏻", "🤍", "💕", "💛", "💗"];
+  const emoji = options.find((option) => !used.has(emojiKey(option))) ?? choices[start];
+  used.add(emojiKey(emoji));
+  return words + emoji;
+}
+
+export async function generateCollabOpening(
+  caption: string, apiKey: string, model: string, tone: string, usedEmojis = new Set<string>(),
+): Promise<string | null> {
   const prompt = `당신은 맘픽 인스타그램 운영자입니다. 평소 말투는 다음과 같습니다.
 ${tone}
 
@@ -36,7 +66,7 @@ ${tone}
   // Never send the model's skip signal or a routine thank-you, even if the caption asks for it.
   const compact = reply.normalize("NFKC").replace(/[\s\p{Cf}]/gu, "");
   if (/\[SKIP\]|감사(?:해|합|드|하|했|한)|고맙|고마(?:워|와|웠)|땡큐|thank(?:s|you)/iu.test(compact)) return null;
-  return reply;
+  return varyOpeningEmoji(reply, usedEmojis);
 }
 
 export type CollabAction = { kind: "heart" } | { kind: "reply"; text: string };

@@ -1,6 +1,6 @@
 import { handleInstagramWebhook, type Config } from "./handler.ts";
 import { schedulerRequest } from "./scheduler_fixture.ts";
-import { generateCollabAction } from "../_shared/instagram-gemini.ts";
+import { generateCollabAction, generateCollabOpening } from "../_shared/instagram-gemini.ts";
 
 const RealDate = Date;
 const now = RealDate.parse("2026-12-18T11:10:00+09:00");
@@ -186,6 +186,40 @@ Deno.test("the first DM praises a contrast, respects an explicit subject and kee
   if (first.openingStatus !== "sent" || second.openingStatus !== "sent" || second.prompts[0].includes("천사")) {
     throw new Error("nickname required or prior reply reused");
   }
+});
+
+Deno.test("even separate polls vary a common emoji pair by topic without rewriting the compliment", async () => {
+  const endings = new Set<string>();
+  for (const words of ["반전 매력이 넘치네요 ㅎㅎ", "첫 생일 축하해요", "미소가 예뻐요", "봄 나들이가 즐거우셨겠어요", "정말 고생하셨어요"]) {
+    const run = await scenario({ openingText: words + " 🥰🫶🏻" });
+    const text = (run.sent[0]?.message as { text?: string })?.text;
+    if (run.prompts.length !== 1 || run.sent.length !== 1 || !text?.startsWith(words + " ")) throw new Error("changed text or retried");
+    const ending = text.slice(words.length + 1);
+    if (!/^(?:\p{RGI_Emoji}){1,2}$/v.test(ending) || endings.has(ending)) throw new Error("missing or repetitive emoji");
+    endings.add(ending);
+  }
+});
+
+Deno.test("a batch keeps distinct endings and varies duplicates including skin tone variants", async () => {
+  const old = globalThis.fetch;
+  const used = new Set<string>();
+  const words = "아기 곰돌이 🐻 정말 사랑스럽네요 ㅎㅎ ";
+  let text = words + "🫶🏻🩷";
+  globalThis.fetch = () => Promise.resolve(Response.json({ candidates: [{ content: { parts: [{ text }] } }] }));
+  const generate = () => generateCollabOpening(caption, "fake", settings.model, settings.tone, used);
+  try {
+    if (await generate() !== text) throw new Error("distinct ending changed");
+    const endings = new Set(["🫶🩷"]);
+    for (const ending of ["🫶🩷", "🫶🏼 🩷", "🫶🏻🩷", "🫶🏻🩷", "🫶🏻🩷"]) {
+      text = words + ending;
+      const result = await generate();
+      if (!result?.startsWith(words)) throw new Error("changed words or inline emoji");
+      endings.add(result.slice(words.length).replace(/[\s\uFE0F\p{Emoji_Modifier}]/gu, ""));
+    }
+    if (endings.size !== 6) throw new Error("reused emoji in batch");
+    text = "반전 매력이 넘치네요 ㅎㅎ";
+    if (await generate() !== text) throw new Error("altered plain text");
+  } finally { globalThis.fetch = old; }
 });
 
 Deno.test("a generic thank-you or an empty context signal never reaches the recipient", async () => {

@@ -187,11 +187,13 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
   if (!await schedulerAuthorized(config, job, request.headers.get("x-mompik-scheduler-key"))) return response(403);
   if (job === "collaboration") {
     const store: Db = (path, method, body) => db(config, path, method, body);
+    const usedEmojis = new Set<string>();
     await processCollaborationInvites(
       store, `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`, config.metaToken,
       (invites) => replyToCollaborator(
         invites, store, (path, params) => graphGet(config, path, params), config.accountId, config.geminiKey,
         (sender, text) => deliver(`${graph}/${config.accountId}/messages`, config.metaToken, sender, { kind: "reply", text }),
+        usedEmojis,
       ),
     );
     return response(200);

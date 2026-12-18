@@ -110,6 +110,7 @@ async function newestPost(invites: Invite[], get: MetaGet, account: string): Pro
 export async function replyToCollaborator(
   invites: Invite[], db: Db, get: MetaGet, account: string, geminiKey: string,
   send: (sender: string, text: string) => Promise<string>,
+  usedEmojis: Set<string>,
 ): Promise<void> {
   if (!invites.length) return;
   let invite = invites[0];
@@ -137,7 +138,7 @@ export async function replyToCollaborator(
     }
     const target = await contact(get, account, username);
     if (!target) { await mark("skipped"); return; }
-    const text = await generateCollabOpening(caption, geminiKey, settings.model, settings.tone);
+    const text = await generateCollabOpening(caption, geminiKey, settings.model, settings.tone, usedEmojis);
     if (!text || await latestIncoming(get, target.threadId, target.senderId, username) !== target.incomingId || !await ready(db)) {
       await mark("skipped"); return;
     }
