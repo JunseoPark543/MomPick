@@ -123,14 +123,16 @@
    - 첫 DM의 발신 번호와 대화 상대가 일치하는 후속 텍스트는 기존 예약 시간에 모아서 판정한다. 질문은 한 번 답하고 새 발신 번호로 연결을 이어간다. 질문이 없으면 [Meta 메시지 반응](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api/)으로 마지막 메시지에 하트만 남긴다. 관리자가 먼저 답장한 건은 건너뛴다. 하트까지 중단하려면 ‘첫 DM과 하트’ 또는 ‘DM 자동 답장’을 끈다. 저장된 연결 정보는 수락 시도 기록과 함께 14일 후 정리된다.
 6. 로컬 반복 검사는 `deno test --config supabase/functions/instagram-dm/deno.json --frozen supabase/functions/instagram-dm supabase/functions/_shared/instagram-dm-schedule_test.ts`와 격리 DB의 `scripts/check-instagram-automation.sql` 및 `scripts/check-instagram-alerts.sql`을 사용한다. SQL 시험은 테스트 회원을 만들고 끝에 되돌린다. 대상 참조값이 있으면 진행하지 않는다.
 
-### 인스타그램 지금 답장 (2026-12-19, 로컬 구현)
+### 인스타그램 지금 답장 (2026-12-19 운영 배포)
 
-- 운영 반영 요청 시 `20261218173000_instagram_admin_alerts.sql`에 이어 `20261218181855_instagram_reply_now.sql`까지 확인한다. DB 변경 적용과 보안 검사 후 `instagram-dm` 함수와 관리자 웹 순으로 반영한다. 기존 자동화 스위치와 예약 서버 주소는 바꾸지 않는다.
+- 운영에는 `20261218173000_instagram_admin_alerts.sql`과 `20261218181855_instagram_reply_now.sql`이 모두 적용됐다. 보안 검사 후 알림 전용 설정 4개와 `instagram-dm` 버전 11, 웹 4곳의 `defe98f`를 순서대로 반영했다. 기존 자동화 스위치와 예약 서버 주소는 유지했다. [운영 검증 기록](LAUNCH_CHECK.md)
 - 기존 함수의 `/instagram-dm/reply-now` 경로는 관리자 웹의 로그인 토큰으로 사용자와 `is_admin`을 확인한다. 사용자 확인에는 Supabase가 제공하는 공개 키를 쓴다. DB의 두 처리 함수는 서버 전용이다. 운영 브라우저 주소는 `https://admin.mompik.com`으로 한정한다.
 - 개발 화면의 **지금 답장**은 예시다. 운영 화면은 **공동게시물 초대**와 **대기 DM** 각각 목록을 읽고 체크한 항목 또는 불러온 전체를 처리한다. 실제 공개와 발송은 실행 확인 후 시작된다. 목록 조회만으로 수락이나 답장을 실행하지 않는다.
 - 한 번에 계정 하나씩 처리하므로 완료할 때까지 화면을 열어 둔다. 결과가 불확실하거나 사용량 제한을 만나면 중단한다. 이미 수락한 게시물은 그대로 유지한다. 결과 확인이 필요한 경우 인스타그램에서 먼저 확인한다.
 
-### 인스타그램 운영 알림 연결 (2026-12-19, 로컬 구현)
+### 인스타그램 운영 알림 연결 (2026-12-19 운영 배포)
+
+현재 운영 환경은 아래 1~3단계를 마쳤다. 같은 봇과 기기 설정을 유지할 때는 4단계부터 확인한다. 배포 시 두 채널과 미리보기는 모두 꺼 두었다.
 
 1. 맘픽 전용 텔레그램 봇을 [@BotFather](https://t.me/BotFather)에서 `/newbot`으로 만든다. PC에서 저장소 루트의 `npm.cmd run instagram:alerts`를 실행하고 숨겨진 입력란에만 토큰을 붙여 넣는다. 5분 안에 아래 방법 중 하나로 본인의 개인 대화를 연결한다. 토큰·링크·코드는 공유하지 않는다. 다른 웹훅이 연결된 봇은 사용할 수 없으며 이 도구는 알림을 보내지 않는다.
    - PC에서 터미널에 뜨는 일회용 링크를 열고 텔레그램에서 **시작**을 누른다.
