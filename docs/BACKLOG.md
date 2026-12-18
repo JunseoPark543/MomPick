@@ -19,7 +19,7 @@
 - [x] 울베베와 관리자 켜기·끄기 운영 배포 (2026-12-12). 기본 꺼짐, 일반 회원에게 켜기 전 개인정보·사진 처리 검토 필요. 운영 회원으로 실제 대화·게시까지는 아직 확인하지 않았다.
 - [x] 중고 보관함·사진 등록·MOMPIK Switch 운영 공개 (2026-12-07). DB와 사진 분석 서버, 구매자 웹 및 관리자 스위치를 적용했다. 공개 후 테스트 회원의 보관함 생성·조회·삭제, 다른 회원 접근 차단과 AI 요청 인증을 확인했다. 설정과 순서는 `docs/DEPLOY.md`에 있다.
 - [ ] 제조사 자료를 확인한 모델부터 권장 월령과 출처를 등록한다. 회원 거래가 쌓이면 모델별 시세 표본과 AI 사용 비용을 점검한다.
-- [ ] 인스타그램 예약 발송을 운영에 공개할 때 오래된 DB 변경(20261205165429)이 중고 변경보다 앞선 순서로 남아 있는 점을 확인한다. 적용 절차는 `docs/DEPLOY.md`에 있다.
+- [x] 인스타그램 예약 발송과 공동게시물·후속 DM 관련 DB 변경 3건을 운영에 적용했다. 예약 서버는 연결하고 세 스위치는 꺼 두었다 (2026-12-18).
 - [x] 👤 도메인 `mompik.com` 구매 (2026-11-16, 가비아)
 - [x] 👤 Vercel 가입 + 🤖 프로젝트 4개 만들기·GitHub 자동 배포 연결·첫 배포 (2026-11-16)
 - [x] 🤖 도메인 5개 Vercel 프로젝트에 등록 (2026-11-16)
@@ -29,7 +29,7 @@
 
 ## 4. 개발 — 다음 후보
 - [ ] 🤖 **울베베 로컬 시험 환경 보호**: 이 PC의 Docker Desktop 4.102 + Supabase CLI 3.1.0은 로컬 전용 네트워크를 지정해도 API·DB 포트를 모든 주소에 열었다. 2026-12-12 사용자 체험은 이 PC의 임시 도구로 모든 포트를 `127.0.0.1`에 명시적으로 묶고 확인한 후 실행 중이다. 재사용할 수 있는 안정적인 설정은 별도로 마련한다. [관련 Supabase 이슈](https://github.com/supabase/cli/issues/1397)
-- [ ] 🤝 **인스타그램 운영 전환** — 개별 수락과 시험 DM 성공을 확인했다. 실제 하트 반응, 운영 웹훅 수신과 예약 발송, 운영 토큰 만료와 권한, Gemini 유료 상태, 개인정보 안내를 점검한다. 향후 별도로 요청받으면 [배포 절차](DEPLOY.md)에 따라 반영한다. 자동 수락은 다른 대기 초대에도 적용되므로 운영 전환 전 대상과 설정을 확인한다.
+- [ ] 🤝 **인스타그램 운영 전환** — 개별 수락과 시험 DM 성공을 확인했다. 실제 하트 반응, 운영 웹훅 수신과 예약 발송, 운영 토큰 만료와 권한, Gemini 유료 상태, 개인정보 안내를 점검한다. [운영 스위치 안내](DEPLOY.md)를 참고한다. 자동 수락은 다른 대기 초대에도 적용되므로 운영 전환 전 대상과 설정을 확인한다.
 - [ ] 🤝 스토리 태그 처리. 목표는 원본을 맘픽 스토리에 다시 공유하는 것이다. Meta 공개 API에서 태그 알림 수신은 지원하며, 인스타그램의 원본 스토리 다시 공유 동작에 해당하는 API는 확인되지 않았다. [Meta 알림 형식](https://developers.facebook.com/documentation/instagram-platform/webhooks/examples) · [Meta 게시 API](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 - [ ] 🤝 피드·릴스 업로드. 사진 여러 장을 한 피드로 올리는 기능이 필요한지 확인한다. [Meta 게시 API](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 - [ ] 🤝 댓글 자동 답글과 비공개 답장. 어떤 댓글에 반응할지 사용자에게 확인한다. 맘픽 게시물 댓글에 공개 답글을 달거나, 댓글이 달린 뒤 7일 내 비공개 답장을 한 번 보낼 수 있다. [Meta 댓글 API](https://developers.facebook.com/documentation/instagram-platform/comment-moderation) · [Meta 비공개 답장 API](https://developers.facebook.com/documentation/instagram-platform/private-replies)

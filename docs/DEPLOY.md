@@ -105,14 +105,14 @@
 
 ### 인스타그램 공동게시물과 DM 운영 준비 (2026-12-18)
 
-**지정 게시물 수락과 보조 계정 DM은 각각 개별 시험했다. 실제 하트 발송과 자동화 전환은 하지 않았다.** 2026-12-18 조회 당시 맘픽 운영 DB의 자동 답장은 꺼져 있고, 답장 안내·모델은 저장돼 있었다. 배포된 `instagram-dm`은 버전 8이다. 예약 DB 변경이나 공동게시물 수락 기능이 없는 환경에서는 기존 답장 버튼을 켜지 않는다.
+**2026-12-18 배포 완료** — `3f9f810` 웹 4곳과 `instagram-dm` 버전 9를 배포하고, 아래 DB 변경 세 건과 운영 예약 서버 연결까지 마쳤다. 기존 운영 환경에서는 설치 단계를 다시 실행할 필요가 없다. 자동 수락·DM 자동 답장·감사 DM과 하트는 모두 꺼 두었다. 세 기능을 모두 끄면 정기 확인은 계속되며 실제 수락·발송은 멈춘다.
 
 - `@mompik_2026` 계정 연결, Meta의 메시지 구독과 `instagram_basic`, `instagram_manage_messages` 권한을 로컬 연결로 확인했다. 운영 서버의 토큰 유효성, 실제 알림 전달과 Gemini 유료 상태는 별도 확인한다. 관리자 웹은 `INSTAGRAM_AUTO_REPLY_ENABLED=true`, `META_APP_SECRET`, `META_INSTAGRAM_WEBHOOK_VERIFY_TOKEN`, `NEXT_PUBLIC_SUPABASE_URL`을 사용한다. 콜백은 `https://admin.mompik.com/api/instagram/webhook`이다.
 - Supabase 함수에 `META_APP_SECRET`, `META_INSTAGRAM_ACCOUNT_ID`, `META_INSTAGRAM_ACCESS_TOKEN`, `GEMINI_API_KEY`가 필요하다. 운영 답장 모델은 관리자 설정을 따른다. 관리자 웹에는 서비스 키를 넣지 않는다.
 - [Meta 공동게시물 문서](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/collaboration)의 계정별 24시간 조회 300회·수락 또는 거절 50회 제한을 고려해 15분 간격, 한 번에 최대 3페이지·수락 5건으로 처리한다. 별도 사용량 제한도 걸릴 수 있다. 다른 곳에서 처리한 건수는 이 서버의 집계에 포함되지 않는다. 수락 결과가 불확실한 게시물은 직접 확인한다.
 - [Supabase 예약 실행](https://supabase.com/docs/guides/functions/schedule-functions)에 사용하는 주소는 각 DB의 프로젝트 참조값이 설정된 뒤에만 생성된다. 서명은 작업별로 2분간 유효하다. 예약 요청은 서명만 전달하며 장기 비밀값을 대기열에 넣지 않는다. 운영 DB를 복제할 때는 예약 작업을 먼저 중단하고 대상 참조값과 서명용 비밀을 초기화한다.
 
-#### 운영 반영을 별도로 요청받은 뒤의 순서
+#### 새 환경에 적용하는 순서와 운영 스위치
 
 1. 세 스위치가 모두 꺼진 상태에서 `supabase migration list --remote`와 `supabase db push --remote --include-all --dry-run`으로 대기 변경을 확인한다. 과거 미적용 `20261205165429`, `20261218053100`, `20261218065000` 세 건의 순서와 내용을 확인한다. 이전 예약 SQL을 이미 사용한 환경에는 새 주소 칸과 서명 함수가 별도로 필요하다.
 2. 위 세 변경을 검토한 뒤 `supabase db push --remote --include-all`로 적용하고 `supabase db advisors --remote --type security`로 확인한다. 초기 `project_ref`는 비어 있어 예약 서버를 호출하지 않는다. 가입 회원은 관리자일 때만 설정 및 처리 기록을 볼 수 있으며 공동게시물 설정에서는 스위치만 바꿀 수 있다.
