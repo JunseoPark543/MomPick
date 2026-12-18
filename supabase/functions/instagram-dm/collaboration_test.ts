@@ -12,6 +12,7 @@ type Fixture = {
   retry?: boolean;
   claim?: string;
   pages?: string[][];
+  owners?: Record<string, string>;
   failure?: "timeout" | "denied" | "missing" | "limited" | "read-limit";
 };
 
@@ -33,11 +34,12 @@ async function simulate(f: Fixture = {}) {
       const payload = JSON.parse(String(init?.body ?? "{}"));
       if (/caption|media_url|Bearer|username|sensitive/.test(String(init?.body))) problems.push("content stored");
       if (url.pathname.endsWith("/instagram_collab_control") && init?.method === "PATCH") {
-        if (payload.last_tick_at) return send([{ enabled: f.enabled ?? true, retry_after: f.retry ? "2099-01-01" : null }]);
+        if (payload.last_tick_at) return send([{ enabled: f.enabled ?? true, followup_enabled: !!f.owners, retry_after: f.retry ? "2099-01-01" : null }]);
         result = payload.last_result;
         return send([{}]);
       }
       if (url.pathname.endsWith("/rpc/claim_instagram_collab")) return send(f.claim ?? "claimed");
+      if (url.pathname.endsWith("/instagram_dm_control")) return send([{ enabled: false }]);
       if (url.pathname.endsWith("/instagram_collab_attempts") && init?.method === "PATCH") {
         results.push(payload.status);
         return send([{}]);
@@ -48,7 +50,7 @@ async function simulate(f: Fixture = {}) {
         const page = lists++;
         if (f.failure === "read-limit") return send({ error: { code: 4 } }, 403);
         if (page && url.searchParams.get("after") !== String(page)) problems.push("cursor");
-        return send({ data: pages[page].map((media_id) => ({ media_id, caption: "sensitive" })),
+        return send({ data: pages[page].map((media_id) => ({ media_id, caption: "sensitive", media_owner_username: f.owners?.[media_id] })),
           paging: pages[page + 1] && { next: "https://other.invalid", cursors: { after: String(page + 1) } } });
       }
       if (init?.method === "POST" && url.searchParams.get("accept") === "true") {
@@ -98,6 +100,14 @@ Deno.test("only the scheduler can poll, and OFF or a cooldown makes no Meta requ
 Deno.test("multiple pages, duplicate IDs and untrusted links never post twice or forward a token", async () => {
   const actual = await simulate({ pages: [["101"], ["101", "102"]] });
   if (actual.decisions.join() !== "101,102" || actual.results.join() !== "accepted,accepted" || actual.result !== "ok") throw new Error("decisions");
+});
+
+Deno.test("the five-decision cap leaves both posts by the same author for the next poll", async () => {
+  const owners = { "5": "someone", "6": "Someone" };
+  const first = await simulate({ owners, pages: [["1", "2", "3", "4", "5"], ["6"]] });
+  if (first.result !== "more" || first.decisions.join() !== "1,2,3,4") throw new Error("pair split across polls");
+  const next = await simulate({ owners, pages: [["5", "6"]] });
+  if (next.result !== "ok" || next.decisions.join() !== "5,6") throw new Error("deferred invitations not accepted");
 });
 
 Deno.test("switch turned off, another worker's claim and rolling daily limit all prevent public actions", async () => {

@@ -1,6 +1,7 @@
 export type Db = (path: string, method: string, body?: unknown) => Promise<unknown>;
 export type Invite = { media_id: string; caption?: string; media_owner_username?: string };
 type Result = "ok" | "more" | "limited" | "permission" | "failed" | "unknown";
+const MAX_DECISIONS = 5;
 type GraphReply = {
   data?: Invite[];
   paging?: { next?: string; cursors?: { after?: string } };
@@ -11,7 +12,7 @@ type GraphReply = {
 // Meta allows 300 list calls and 50 decisions per rolling 24 hours per account.
 // One poll per 15 min, up to 3 pages, and a database claim per decision.
 export async function processCollaborationInvites(
-  db: Db, endpoint: string, token: string, afterAccept?: (invite: Invite) => Promise<void>,
+  db: Db, endpoint: string, token: string, afterAccept?: (invites: Invite[]) => Promise<void>,
 ): Promise<void> {
   const now = new Date();
   const cutoff = encodeURIComponent(new Date(now.getTime() - 14 * 60_000).toISOString());
@@ -47,6 +48,9 @@ export async function processCollaborationInvites(
   async function poll(): Promise<Result> {
     let after: string | undefined;
     const seen = new Set<string>();
+    const groups = new Map<string, Invite[]>();
+    // Take a snapshot before accepting anything. Accepting changes the pending list,
+    // and two invitations from one author may be on different pages.
     for (let page = 0; page < 3; page++) {
       const list = new URL(endpoint);
       if (after) list.searchParams.set("after", after);
@@ -59,7 +63,26 @@ export async function processCollaborationInvites(
         if (typeof id !== "string" || !/^[0-9]{1,32}$/.test(id)) return "failed";
         if (seen.has(id)) continue;
         seen.add(id);
-        if (decisions >= 5 || Date.now() - now.getTime() > 70_000) return "more";
+        const owner = control.followup_enabled === true && invite.media_owner_username?.trim().toLowerCase();
+        const key = owner ? "@" + owner : id;
+        const group = groups.get(key) ?? [];
+        group.push(invite);
+        groups.set(key, group);
+      }
+      if (!paging?.next) { after = undefined; break; }
+      // Use only the cursor. Never follow a URL containing a token or another hostname.
+      const cursor = paging.cursors?.after;
+      if (typeof cursor !== "string" || !cursor || cursor === after) return "failed";
+      after = cursor;
+    }
+
+    for (const group of groups.values()) {
+      // Leave the pair together for the next poll when only one decision remains.
+      if (decisions > 0 && decisions + group.length > MAX_DECISIONS) return "more";
+      const confirmed: Invite[] = [];
+      for (const invite of group) {
+        const id = invite.media_id;
+        if (decisions >= MAX_DECISIONS || Date.now() - now.getTime() > 70_000) return "more";
         const claim = await db("rpc/claim_instagram_collab", "POST", { p_media_id: id });
         if (claim === "duplicate") continue;
         if (claim === "closed") return "ok";
@@ -77,19 +100,15 @@ export async function processCollaborationInvites(
         if (!Array.isArray(changed) || changed.length !== 1) throw new Error("collab_status_unconfirmed");
         if (result !== "ok") return result;
         accepted++;
-        // A DM failure must never change an accepted post back into a pending operation.
-        if (control.followup_enabled === true && afterAccept) {
-          try { await afterAccept(invite); }
-          catch { console.error("Instagram collaboration DM status unavailable"); }
-        }
+        confirmed.push(invite);
       }
-      if (!paging?.next) return "ok";
-      // Use only the cursor. Never follow a URL containing a token or another hostname.
-      const cursor = paging.cursors?.after;
-      if (typeof cursor !== "string" || !cursor || cursor === after) return "failed";
-      after = cursor;
+      // A DM failure must never change an accepted post back into a pending operation.
+      if (confirmed.length && control.followup_enabled === true && afterAccept) {
+        try { await afterAccept(confirmed); }
+        catch { console.error("Instagram collaboration DM status unavailable"); }
+      }
     }
-    return "more";
+    return after ? "more" : "ok";
   }
 
   const result = await poll().catch(() => "unknown" as const);

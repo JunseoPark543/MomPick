@@ -189,8 +189,8 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
     const store: Db = (path, method, body) => db(config, path, method, body);
     await processCollaborationInvites(
       store, `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`, config.metaToken,
-      (invite) => thankCollaborator(
-        invite, store, (path, params) => graphGet(config, path, params), config.accountId, config.geminiKey,
+      (invites) => thankCollaborator(
+        invites, store, (path, params) => graphGet(config, path, params), config.accountId, config.geminiKey,
         (sender, text) => deliver(`${graph}/${config.accountId}/messages`, config.metaToken, sender, { kind: "reply", text }),
       ),
     );

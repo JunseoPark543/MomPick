@@ -23,6 +23,7 @@ const incoming = (id: string, message?: string): Message => ({ id, from: user, c
 const outbound = (id: string): Message => ({ id, from: business, created_time: time(180000), message: "초대해 주셔서 감사합니다." });
 
 type Options = {
+  pair?: "newestFirst" | "newestLast" | "missing" | "tied" | "error" | "wrongId" | "secondRejected";
   noCaption?: boolean; disabled?: boolean; repliesOff?: boolean; mismatched?: boolean;
   expired?: boolean; failedAccept?: boolean; manual?: boolean; failedDm?: boolean;
   after?: Message[]; previous?: string; stop?: boolean; question?: boolean; timeout?: boolean;
@@ -33,6 +34,8 @@ async function scenario(f: Options = {}) {
   const old = globalThis.fetch;
   let accepted = false, claimed = false, stage = "", attempts = 0, thanks = "", previous = "", decisions = 0;
   const errors: string[] = [], sent: Record<string, unknown>[] = [], prompts: string[] = [];
+  const acceptedIds = new Set<string>(), skipped: string[] = [];
+  let sentFor = "", timeReads = 0;
   const enabled = !f.disabled;
   const json = (v: unknown, code = 200) => Promise.resolve(Response.json(v, { status: code }));
   globalThis.fetch = (input, init) => {
@@ -46,13 +49,16 @@ async function scenario(f: Options = {}) {
       if (path.endsWith("/instagram_collab_control")) {
         return json([{ enabled: !(f.stopDuringThanks && prompts.length), followup_enabled: enabled && !(f.stop && stage === "processing") }]);
       }
-      if (path.endsWith("/rpc/claim_instagram_collab")) return json(accepted ? "duplicate" : "claimed");
+      if (path.endsWith("/rpc/claim_instagram_collab")) return json(acceptedIds.has(body.p_media_id) ? "duplicate" : "claimed");
       if (path.endsWith("/instagram_collab_attempts")) {
         if (method === "GET") {
           if (url.searchParams.get("dm_sender_id") !== "eq.202" || url.searchParams.get("dm_account_id") !== "eq.101") errors.push("unbound");
           return json(url.searchParams.get("last_reply_id") === "eq." + previous ? [{ id: "attempt" }] : []);
         }
-        if (body.status === "accepted") accepted = true;
+        const filter = url.searchParams.get("media_id") ?? "";
+        if (body.status === "accepted") { accepted = true; acceptedIds.add(filter.slice(3)); }
+        if (body.dm_status === "skipped") skipped.push(filter);
+        if (body.dm_status === "sent") sentFor = filter;
         if (body.dm_status) thanks = body.dm_status;
         if (body.last_reply_id) previous = body.last_reply_id;
         return json([{}]);
@@ -69,10 +75,27 @@ async function scenario(f: Options = {}) {
     }
     if (url.hostname === "graph.facebook.com") {
       if (path.endsWith("/collaboration_invites")) {
+        if (method === "GET" && f.pair) {
+          const newer = { media_id: "987", media_owner_username: "test_user", caption: f.noCaption ? " " : caption };
+          const older = { media_id: "999", media_owner_username: "TEST_USER", caption: "이전 게시물" };
+          const [first, second] = f.pair === "newestFirst" ? [newer, older] : [older, newer];
+          return url.searchParams.has("after") ? json({ data: [second] })
+            : json({ data: [first], paging: { next: "unused", cursors: { after: "2" } } });
+        }
         if (method === "GET") return json({ data: [{ media_id: "987", media_owner_username: "test_user",
           caption: f.noCaption ? " " : caption, media_url: "https://video.invalid" }] });
         decisions++;
-        return json({ success: !f.failedAccept });
+        return json({ success: !f.failedAccept && !(f.pair === "secondRejected" && decisions === 2) });
+      }
+      if (path.endsWith("/101") && method === "GET" && f.pair) {
+        timeReads++;
+        const id = url.searchParams.get("fields")?.match(/^collaborative_media_search\.media_id\((987|999)\)\{id,timestamp\}$/)?.[1];
+        if (!id || acceptedIds.size !== 2) errors.push("unexpected time lookup");
+        if (f.pair === "error") return json({ error: { code: 10 } }, 403);
+        return json({ collaborative_media_search: {
+          id: f.pair === "wrongId" ? "100" : id,
+          timestamp: f.pair === "missing" && id === "987" ? undefined : time(id === "987" || f.pair === "tied" ? 120000 : 900000),
+        } });
       }
       if (path.endsWith("/101/conversations")) {
         const person = f.mismatched ? { ...user, username: "test_user2" } : user;
@@ -116,7 +139,7 @@ async function scenario(f: Options = {}) {
       if (!res.ok) throw new Error("unexpected status " + res.status);
     }
     if (errors.length) throw new Error(errors.join(","));
-    return { accepted, thanks, decisions, stage, sent, prompts, previous };
+    return { accepted, thanks, decisions, stage, sent, prompts, previous, skipped, sentFor, timeReads };
   } finally { globalThis.fetch = old; }
 }
 
@@ -127,6 +150,26 @@ Deno.test("the invitation caption alone grounds a single thank-you after success
   if (run.sent.length !== 2 || run.stage !== "reacted" || JSON.stringify(run.sent[1]) !== JSON.stringify({
     recipient: { id: "202" }, sender_action: "react", payload: { message_id: "follow", reaction: "❤️" },
   })) throw new Error("no single native heart");
+});
+
+Deno.test("same author on separate pages gets one DM for the newest post regardless of ID or list order", async () => {
+  for (const pair of ["newestFirst", "newestLast"] as const) {
+    const run = await scenario({ pair, after: [incoming("follow", "고마워요!")] });
+    if (run.decisions !== 2 || run.timeReads !== 2 || run.sentFor !== "eq.987" || run.skipped.join() !== "in.(999)" ||
+      run.sent.length !== 2 || run.stage !== "reacted" || run.prompts.length !== 1 ||
+      run.prompts[0] !== JSON.stringify([{ role: "user", parts: [{ text: caption }] }])) throw new Error("wrong post or duplicate DM");
+  }
+});
+
+Deno.test("no fallback to an older post for uncertain timestamps, missing caption or incomplete acceptance", async () => {
+  for (const pair of ["missing", "tied", "error", "wrongId", "secondRejected"] as const) {
+    const run = await scenario({ pair });
+    if (run.decisions !== 2 || run.prompts.length || run.sent.length) throw new Error("unexpected fallback");
+  }
+  for (const opt of [{ noCaption: true }, { repliesOff: true }, { disabled: true }]) {
+    const run = await scenario({ pair: "newestLast", ...opt });
+    if (run.sent.length || run.prompts.length || (!opt.noCaption && run.timeReads)) throw new Error("unexpected generation");
+  }
 });
 
 Deno.test("declined or unclear acceptance, missing context, expired conversations and OFF do not send", async () => {

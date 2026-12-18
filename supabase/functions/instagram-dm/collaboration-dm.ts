@@ -91,10 +91,36 @@ export async function deliver(
   throw new Error("send_unconfirmed");
 }
 
+// Pending invites have no timestamp or guaranteed order. After acceptance Meta
+// exposes the original publication time through collaborative_media_search.
+async function newestPost(invites: Invite[], get: MetaGet, account: string): Promise<Invite | null> {
+  const posts = await Promise.all(invites.map(async (invite) => {
+    const result = await get(account, {
+      fields: "collaborative_media_search.media_id(" + invite.media_id + "){id,timestamp}",
+    }) as { collaborative_media_search?: { id?: string; timestamp?: string } };
+    const post = result?.collaborative_media_search;
+    const time = Date.parse(post?.timestamp ?? "");
+    if (post?.id !== invite.media_id || !Number.isFinite(time)) throw new Error("missing_collaboration_time");
+    return { invite, time };
+  }));
+  posts.sort((a, b) => b.time - a.time);
+  return posts[0].time === posts[1].time ? null : posts[0].invite;
+}
+
 export async function thankCollaborator(
-  invite: Invite, db: Db, get: MetaGet, account: string, geminiKey: string,
+  invites: Invite[], db: Db, get: MetaGet, account: string, geminiKey: string,
   send: (sender: string, text: string) => Promise<string>,
 ): Promise<void> {
+  if (!invites.length) return;
+  let invite = invites[0];
+  if (invites.length > 1) {
+    const latest = await ready(db) ? await newestPost(invites, get, account).catch(() => null) : null;
+    const skipped = invites.filter((item) => item !== latest).map((item) => item.media_id);
+    await db("instagram_collab_attempts?status=eq.accepted&dm_status=is.null&media_id=in.(" + skipped.join(",") + ")",
+      "PATCH", { dm_status: "skipped" });
+    if (!latest) return;
+    invite = latest;
+  }
   const path = "instagram_collab_attempts?media_id=eq." + invite.media_id + "&status=eq.accepted&dm_status=";
   const mark = (value: string) => db(path + "is.null", "PATCH", { dm_status: value });
   let sending = false;
