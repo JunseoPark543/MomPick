@@ -12,8 +12,8 @@ const path = fileURLToPath(new URL(".env.local", folder));
 
 async function readToken() {
   if (!process.stdin.isTTY) throw new Error("터미널에서 실행해 주세요.");
-  console.log("텔레그램 @BotFather에서 /newbot으로 맘픽 전용 봇을 만들어 주세요.");
-  console.log("봇 토큰을 붙여넣고 Enter를 누르세요. 입력은 화면에 표시되지 않아요.");
+  console.log("맘픽 · 텔레그램 개인 대화 연결");
+  console.log("@BotFather에서 받은 봇 토큰을 여기에 붙여넣고 Enter를 누르세요. 화면에는 표시되지 않아요.");
   const silent = new Writable({ write(_chunk, _encoding, done) { done(); } });
   const prompt = createInterface({ input: process.stdin, output: silent, terminal: true, historySize: 0 });
   try { return (await prompt.question("")).trim(); }
@@ -36,17 +36,27 @@ async function pair() {
     throw new Error("다른 서비스에 연결되지 않은 맘픽 전용 봇을 사용해 주세요.");
   }
   const nonce = randomBytes(18).toString("base64url");
-  console.log("3분 안에 아래 일회용 링크를 직접 열고 시작을 눌러 주세요. 링크는 공유하지 마세요.");
+  const code = randomBytes(6).toString("hex");
+  console.log("\n5분 안에 아래 방법 중 하나만 진행하세요. 링크와 코드는 공유하지 마세요.");
+  console.log("1. PC에서 아래 링크를 Ctrl+클릭하고 텔레그램에서 시작을 누르세요.");
   console.log("https://t.me/" + bot.username + "?start=" + nonce);
-  const until = Date.now() + 180000;
+  console.log("\n2. 휴대폰에서 @" + bot.username + " 봇과의 개인 대화를 열고 아래 일회용 코드만 보내세요.");
+  console.log(code);
+  console.log("봇 토큰은 절대 텔레그램 대화에 보내지 마세요. 연결을 기다리는 중입니다.");
+  const until = Date.now() + 300000;
   let offset;
   while (Date.now() < until) {
     const updates = await api("getUpdates", { timeout: 8, offset, allowed_updates: ["message"] });
     for (const update of updates) {
       offset = update.update_id + 1;
       const m = update.message;
-      if (m?.chat?.type === "private" && !m.from?.is_bot && m.from?.id === m.chat.id &&
-          Number.isSafeInteger(m.chat.id) && m.chat.id > 0 && m.text === "/start " + nonce) {
+      if (Date.now() < until && m?.chat?.type === "private" && !m.from?.is_bot && m.from?.id === m.chat.id &&
+          Number.isSafeInteger(m.chat.id) && m.chat.id > 0 &&
+          (m.text === "/start " + nonce || m.text?.trim().toLowerCase() === code)) {
+        const current = parseEnv(readFileSync(path, "utf8"));
+        if (current.INSTAGRAM_TELEGRAM_BOT_TOKEN || current.INSTAGRAM_TELEGRAM_CHAT_ID) {
+          throw new Error("이미 저장된 텔레그램 연결이 있어요. 기존 정보를 유지합니다.");
+        }
         appendFileSync(path, "\nINSTAGRAM_TELEGRAM_BOT_TOKEN=" + token + "\nINSTAGRAM_TELEGRAM_CHAT_ID=" + m.chat.id + "\n");
         console.log("개인 대화 연결 정보를 이 PC에 저장했어요. 봇이 메시지를 보내지는 않았어요.");
         return;
