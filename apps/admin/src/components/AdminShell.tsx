@@ -82,7 +82,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="flex flex-1 flex-col md:flex-row">
       <aside className="border-b border-line bg-white md:w-56 md:shrink-0 md:border-b-0 md:border-r">
         <div className="flex items-center gap-2 px-5 py-4">
           <Image src="/brand/logo-header.png" alt="맘픽" width={64} height={36} preload />

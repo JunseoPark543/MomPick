@@ -25,4 +25,34 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+/* 홈 화면에서 문서를 처음 열 때만 표시한다. 관리자 메뉴 이동 시에는 유지된 본문을 쓴다. */
+@media (display-mode: standalone) {
+  html, body {
+    overscroll-behavior-y: none;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #fff url("/logo.png") center / min(46vw, 180px) auto no-repeat;
+    visibility: hidden;
+    animation: admin-startup 650ms ease-out 1.8s backwards;
+  }
+
+  @keyframes admin-startup {
+    from { opacity: 1; visibility: visible; }
+    to { opacity: 0; visibility: hidden; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body::before {
+      animation-duration: 1ms;
+    }
+  }
 }
