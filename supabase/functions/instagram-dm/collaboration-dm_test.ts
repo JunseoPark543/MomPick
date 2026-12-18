@@ -15,7 +15,7 @@ const config: Config = {
   supabaseUrl: "https://db.invalid", serviceKey: "test",
 };
 const caption = "오늘 처음으로 함께 공원에 다녀왔어요!";
-const opening = "첫 공원 나들이라 더 설레셨겠어요 ㅎㅎ 🥰";
+const opening = "함께한 첫 공원 나들이라니 참 소중하네요 ㅎㅎ 🥰";
 const settings = { tone: "warm", guidance: "answer questions", model: "gemini-3.5-flash-lite" };
 const user = { id: "202", username: "test_user" };
 const business = { id: "101" };
@@ -24,6 +24,7 @@ const incoming = (id: string, message?: string): Message => ({ id, from: user, c
 const outbound = (id: string): Message => ({ id, from: business, created_time: time(180000), message: opening });
 
 type Options = {
+  captionText?: string;
   openingText?: string;
   pair?: "newestFirst" | "newestLast" | "missing" | "tied" | "error" | "wrongId" | "secondRejected";
   noCaption?: boolean; disabled?: boolean; repliesOff?: boolean; mismatched?: boolean;
@@ -36,6 +37,7 @@ async function scenario(f: Options = {}) {
   const old = globalThis.fetch;
   let accepted = false, claimed = false, stage = "", attempts = 0, openingStatus = "", previous = "", decisions = 0;
   const errors: string[] = [], sent: Record<string, unknown>[] = [], prompts: string[] = [];
+  let openingInstructions = "";
   const acceptedIds = new Set<string>(), skipped: string[] = [];
   let sentFor = "", timeReads = 0;
   const enabled = !f.disabled;
@@ -85,7 +87,7 @@ async function scenario(f: Options = {}) {
             : json({ data: [first], paging: { next: "unused", cursors: { after: "2" } } });
         }
         if (method === "GET") return json({ data: [{ media_id: "987", media_owner_username: "test_user",
-          caption: f.noCaption ? " " : caption, media_url: "https://video.invalid" }] });
+          caption: f.noCaption ? " " : (f.captionText ?? caption), media_url: "https://video.invalid" }] });
         decisions++;
         return json({ success: !f.failedAccept && !(f.pair === "secondRejected" && decisions === 2) });
       }
@@ -130,6 +132,7 @@ async function scenario(f: Options = {}) {
       if (!accepted) errors.push("premature generation");
       prompts.push(JSON.stringify(body.contents));
       const instruction = body.systemInstruction.parts[0].text;
+      if (!stage) openingInstructions = instruction;
       if (!stage && (!instruction.includes("한 문장") || !instruction.includes("감사 인사") ||
         !instruction.includes("넣지 마세요") || !instruction.includes(settings.tone))) errors.push("unexpected opening instructions");
       let text = stage ? "안내할게요" : (f.openingText ?? opening);
@@ -144,7 +147,7 @@ async function scenario(f: Options = {}) {
       if (!res.ok) throw new Error("unexpected status " + res.status);
     }
     if (errors.length) throw new Error(errors.join(","));
-    return { accepted, openingStatus, decisions, stage, sent, prompts, previous, skipped, sentFor, timeReads };
+    return { accepted, openingStatus, openingInstructions, decisions, stage, sent, prompts, previous, skipped, sentFor, timeReads };
   } finally { globalThis.fetch = old; }
 }
 
@@ -156,6 +159,20 @@ Deno.test("only the caption informs the first DM and the recipient's thanks stil
   if (run.sent.length !== 2 || run.stage !== "reacted" || JSON.stringify(run.sent[1]) !== JSON.stringify({
     recipient: { id: "202" }, sender_action: "react", payload: { message_id: "follow", reaction: "❤️" },
   })) throw new Error("no single native heart");
+});
+
+Deno.test("a short title with hashtags gets explicit instructions against inventing a scene", async () => {
+  const captionText = "아기 곰돌이 🐻\n#육아일상 #아기";
+  const openingText = "아기 곰돌이라니 너무 귀여워요 ㅎㅎ 🐻";
+  const run = await scenario({ captionText, openingText });
+  const rules = run.openingInstructions;
+  if (!rules.includes("소재에만") || !rules.includes("행동, 표정, 소리") || !rules.includes("추측형으로도 쓰지 마세요")) {
+    throw new Error("missing short caption rules");
+  }
+  if (run.prompts.length !== 1 || run.prompts[0] !== JSON.stringify([{ role: "user", parts: [{ text: captionText }] }]) ||
+    run.sent.length !== 1 || JSON.stringify(run.sent[0].message) !== JSON.stringify({ text: openingText })) {
+    throw new Error("unexpected short caption context or output");
+  }
 });
 
 Deno.test("a generic thank-you or an empty context signal never reaches the recipient", async () => {
