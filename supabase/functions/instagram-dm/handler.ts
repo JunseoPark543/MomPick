@@ -3,7 +3,7 @@ import { generateCollabAction, generateGeminiReply, type GeminiMessage } from ".
 import { formatDmInstructions, hasDmInstructions, validDmSettings } from "../_shared/instagram-dm-settings.ts";
 import { dailyReplyTimes, withinReplyHours } from "../_shared/instagram-dm-schedule.ts";
 import { processCollaborationInvites, type Db } from "./collaboration.ts";
-import { deliver, followupEnabled, thankCollaborator, type Delivery } from "./collaboration-dm.ts";
+import { deliver, followupEnabled, replyToCollaborator, type Delivery } from "./collaboration-dm.ts";
 
 export type Config = {
   appSecret: string; accountId: string; metaToken: string; geminiKey: string;
@@ -189,7 +189,7 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
     const store: Db = (path, method, body) => db(config, path, method, body);
     await processCollaborationInvites(
       store, `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`, config.metaToken,
-      (invites) => thankCollaborator(
+      (invites) => replyToCollaborator(
         invites, store, (path, params) => graphGet(config, path, params), config.accountId, config.geminiKey,
         (sender, text) => deliver(`${graph}/${config.accountId}/messages`, config.metaToken, sender, { kind: "reply", text }),
       ),

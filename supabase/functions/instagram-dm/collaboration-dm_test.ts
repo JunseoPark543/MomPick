@@ -15,24 +15,26 @@ const config: Config = {
   supabaseUrl: "https://db.invalid", serviceKey: "test",
 };
 const caption = "오늘 처음으로 함께 공원에 다녀왔어요!";
+const opening = "첫 공원 나들이라 더 설레셨겠어요 ㅎㅎ 🥰";
 const settings = { tone: "warm", guidance: "answer questions", model: "gemini-3.5-flash-lite" };
 const user = { id: "202", username: "test_user" };
 const business = { id: "101" };
 type Message = { id: string; from: { id: string }; created_time: string; message?: string };
 const incoming = (id: string, message?: string): Message => ({ id, from: user, created_time: time(120000), message });
-const outbound = (id: string): Message => ({ id, from: business, created_time: time(180000), message: "초대해 주셔서 감사합니다." });
+const outbound = (id: string): Message => ({ id, from: business, created_time: time(180000), message: opening });
 
 type Options = {
+  openingText?: string;
   pair?: "newestFirst" | "newestLast" | "missing" | "tied" | "error" | "wrongId" | "secondRejected";
   noCaption?: boolean; disabled?: boolean; repliesOff?: boolean; mismatched?: boolean;
   expired?: boolean; failedAccept?: boolean; manual?: boolean; failedDm?: boolean;
   after?: Message[]; previous?: string; stop?: boolean; question?: boolean; timeout?: boolean;
-  malformed?: boolean; stopDuringThanks?: boolean; uncertainThanks?: boolean;
+  malformed?: boolean; stopDuringOpening?: boolean; uncertainOpening?: boolean;
 };
 
 async function scenario(f: Options = {}) {
   const old = globalThis.fetch;
-  let accepted = false, claimed = false, stage = "", attempts = 0, thanks = "", previous = "", decisions = 0;
+  let accepted = false, claimed = false, stage = "", attempts = 0, openingStatus = "", previous = "", decisions = 0;
   const errors: string[] = [], sent: Record<string, unknown>[] = [], prompts: string[] = [];
   const acceptedIds = new Set<string>(), skipped: string[] = [];
   let sentFor = "", timeReads = 0;
@@ -47,7 +49,7 @@ async function scenario(f: Options = {}) {
       if (String(init?.body).includes(caption) || String(init?.body).includes("test_user")) errors.push("stored post");
       if (path.endsWith("/instagram_dm_scheduler_secret")) return json([{ secret: "local" }]);
       if (path.endsWith("/instagram_collab_control")) {
-        return json([{ enabled: !(f.stopDuringThanks && prompts.length), followup_enabled: enabled && !(f.stop && stage === "processing") }]);
+        return json([{ enabled: !(f.stopDuringOpening && prompts.length), followup_enabled: enabled && !(f.stop && stage === "processing") }]);
       }
       if (path.endsWith("/rpc/claim_instagram_collab")) return json(acceptedIds.has(body.p_media_id) ? "duplicate" : "claimed");
       if (path.endsWith("/instagram_collab_attempts")) {
@@ -59,7 +61,7 @@ async function scenario(f: Options = {}) {
         if (body.status === "accepted") { accepted = true; acceptedIds.add(filter.slice(3)); }
         if (body.dm_status === "skipped") skipped.push(filter);
         if (body.dm_status === "sent") sentFor = filter;
-        if (body.dm_status) thanks = body.dm_status;
+        if (body.dm_status) openingStatus = body.dm_status;
         if (body.last_reply_id) previous = body.last_reply_id;
         return json([{}]);
       }
@@ -104,7 +106,7 @@ async function scenario(f: Options = {}) {
       if (path.endsWith("/chat")) {
         attempts++;
         if (stage) {
-          const messages = [...(f.after ?? []), outbound(f.previous ?? "thanks")];
+          const messages = [...(f.after ?? []), outbound(f.previous ?? "initial-dm")];
           if (f.manual && attempts === 4) messages.unshift(outbound("operator"));
           return json({ messages: { data: messages } });
         }
@@ -116,18 +118,21 @@ async function scenario(f: Options = {}) {
         if (!accepted || body.recipient?.id !== "202" || init?.redirect !== "error") errors.push("unsafe delivery");
         sent.push(body);
         if (f.failedDm) return json({ error: { code: 10 } }, 403);
-        if (f.uncertainThanks) return Promise.reject(new Error("timeout"));
+        if (f.uncertainOpening) return Promise.reject(new Error("timeout"));
         if (body.sender_action === "react") {
           if (f.timeout) return Promise.reject(new Error("timeout"));
           return json({ success: true });
         }
-        return json({ recipient_id: "202", message_id: stage ? "answer" : "thanks" });
+        return json({ recipient_id: "202", message_id: stage ? "answer" : "initial-dm" });
       }
     }
     if (url.hostname === "generativelanguage.googleapis.com") {
       if (!accepted) errors.push("premature generation");
       prompts.push(JSON.stringify(body.contents));
-      let text = stage ? "안내할게요" : "초대해 주셔서 감사합니다.";
+      const instruction = body.systemInstruction.parts[0].text;
+      if (!stage && (!instruction.includes("한 문장") || !instruction.includes("감사 인사") ||
+        !instruction.includes("넣지 마세요") || !instruction.includes(settings.tone))) errors.push("unexpected opening instructions");
+      let text = stage ? "안내할게요" : (f.openingText ?? opening);
       if (body.generationConfig) text = f.malformed ? "{}" : JSON.stringify({ isQuestion: !!f.question, reply: f.question ? "답변입니다" : "" });
       return json({ candidates: [{ content: { parts: [{ text }] } }] });
     }
@@ -139,17 +144,27 @@ async function scenario(f: Options = {}) {
       if (!res.ok) throw new Error("unexpected status " + res.status);
     }
     if (errors.length) throw new Error(errors.join(","));
-    return { accepted, thanks, decisions, stage, sent, prompts, previous, skipped, sentFor, timeReads };
+    return { accepted, openingStatus, decisions, stage, sent, prompts, previous, skipped, sentFor, timeReads };
   } finally { globalThis.fetch = old; }
 }
 
-Deno.test("the invitation caption alone grounds a single thank-you after successful acceptance", async () => {
+Deno.test("only the caption informs the first DM and the recipient's thanks still gets a heart", async () => {
   const run = await scenario({ after: [incoming("follow", "네 감사합니다 🥰")] });
-  if (!run.accepted || run.decisions !== 1 || run.thanks !== "sent" || run.prompts.length !== 1) throw new Error("duplicate or absent thanks");
+  if (!run.accepted || run.decisions !== 1 || run.openingStatus !== "sent" || run.prompts.length !== 1) throw new Error("duplicate or absent opening");
   if (run.prompts[0] !== JSON.stringify([{ role: "user", parts: [{ text: caption }] }])) throw new Error("extra input");
+  if (JSON.stringify(run.sent[0].message) !== JSON.stringify({ text: opening })) throw new Error("first DM changed");
   if (run.sent.length !== 2 || run.stage !== "reacted" || JSON.stringify(run.sent[1]) !== JSON.stringify({
     recipient: { id: "202" }, sender_action: "react", payload: { message_id: "follow", reaction: "❤️" },
   })) throw new Error("no single native heart");
+});
+
+Deno.test("a generic thank-you or an empty context signal never reaches the recipient", async () => {
+  for (const openingText of ["초대해 주셔서 감사해요 🥰", opening + " 함께해 주셔서 감사합니다!", "고마워요!", "감사 드립니다.", "[SKIP]"]) {
+    const run = await scenario({ openingText });
+    if (!run.accepted || run.openingStatus !== "skipped" || run.sent.length || run.prompts.length !== 1) {
+      throw new Error("invalid opening sent or retried");
+    }
+  }
 });
 
 Deno.test("same author on separate pages gets one DM for the newest post regardless of ID or list order", async () => {
@@ -174,20 +189,20 @@ Deno.test("no fallback to an older post for uncertain timestamps, missing captio
 
 Deno.test("declined or unclear acceptance, missing context, expired conversations and OFF do not send", async () => {
   for (const option of [{ disabled: true }, { failedAccept: true }, { repliesOff: true }, { noCaption: true },
-    { expired: true }, { mismatched: true }, { manual: true }, { stopDuringThanks: true }]) {
+    { expired: true }, { mismatched: true }, { manual: true }, { stopDuringOpening: true }]) {
     const run = await scenario(option);
-    if (run.sent.length) throw new Error("unexpected thanks");
+    if (run.sent.length) throw new Error("unexpected opening");
   }
   const failed = await scenario({ failedDm: true });
-  if (!failed.accepted || failed.thanks !== "failed" || failed.sent.length !== 1) throw new Error("lost acceptance");
+  if (!failed.accepted || failed.openingStatus !== "failed" || failed.sent.length !== 1) throw new Error("lost acceptance");
 });
 
-Deno.test("a lost thank-you acknowledgement stays unknown without undoing the acceptance", async () => {
-  const run = await scenario({ uncertainThanks: true });
-  if (!run.accepted || run.thanks !== "unknown" || run.sent.length !== 1) throw new Error("retried or mislabelled DM");
+Deno.test("a lost opening DM acknowledgement stays unknown without undoing the acceptance", async () => {
+  const run = await scenario({ uncertainOpening: true });
+  if (!run.accepted || run.openingStatus !== "unknown" || run.sent.length !== 1) throw new Error("retried or mislabelled DM");
 });
 
-Deno.test("a question without punctuation followed by thanks gets one text, not a heart", async () => {
+Deno.test("a question grouped with an acknowledgement gets one text reply", async () => {
   const run = await scenario({ after: [incoming("follow", "감사해요"), incoming("ask", "다음에도 초대해도 되나요")], question: true });
   if (run.sent.length !== 2 || run.previous !== "answer" || run.stage !== "sent" || run.sent[1].sender_action ||
     !run.prompts[1].includes("되나요") || !JSON.stringify(run.sent[1]).includes("답변입니다")) throw new Error("missed grouped question");

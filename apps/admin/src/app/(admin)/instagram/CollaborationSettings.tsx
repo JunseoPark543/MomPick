@@ -7,9 +7,9 @@ import { unwrap, useLoad } from "@/lib/useLoad";
 
 const local = process.env.NODE_ENV === "development";
 const deliveries: Record<string, string> = {
-  sent: "감사 DM 발송 완료",
-  skipped: "본문·대화·발송 조건 미충족",
-  failed: "감사 DM 실패",
+  sent: "첫 DM 발송 완료",
+  skipped: "첫 DM 건너뜀",
+  failed: "첫 DM 실패",
   unknown: "발송 결과 확인 필요",
 };
 const outcomes: Record<string, string> = {
@@ -35,7 +35,7 @@ export default function CollaborationSettings() {
   const { data, loading, error, reload } = useLoad(async () => {
     if (local) return null;
     const sb = supabase();
-    const [control, attempts, thanks, reactions] = await Promise.all([
+    const [control, attempts, openings, reactions] = await Promise.all([
       sb.from("instagram_collab_control").select("*").eq("id", true).single(),
       sb.from("instagram_collab_attempts").select("attempted_at,media_id,status")
         .in("status", ["failed", "unknown", "sending"]).order("attempted_at", { ascending: false }).limit(10),
@@ -47,7 +47,7 @@ export default function CollaborationSettings() {
     if (control.error || !control.data) throw new Error("공동게시물 설정을 불러올 수 없어요. 서버 설치와 관리자 권한을 확인해 주세요.");
     const tick = Date.parse(control.data.last_tick_at ?? "");
     return {
-      control: control.data, attempts: attempts.data, thanks: thanks.data, lastHeart: reactions.data?.[0]?.updated_at,
+      control: control.data, attempts: attempts.data, openings: openings.data, lastHeart: reactions.data?.[0]?.updated_at,
       ready: Math.abs(Date.now() - tick) < 35 * 60_000,
     };
   });
@@ -70,8 +70,8 @@ export default function CollaborationSettings() {
     if (local) { (accepting ? setPreview : setPreviewFollowup)(!current); return; }
     const prompt = accepting
       ? "현재 대기 중인 초대와 앞으로 들어오는 모든 계정의 초대를 수락합니다. 게시물이 @mompik_2026 프로필에도 공개됩니다." +
-        (followup ? " DM 자동 답장도 켜져 있으면 감사 DM을 보냅니다." : "") + " 자동 수락을 켤까요?"
-      : "DM 자동 답장이 켜져 있으면 자동 수락한 게시물 본문을 Gemini에 보내 감사 DM을 바로 작성하고 발송합니다. 이후 질문에는 글로 답하고, 질문이 없으면 하트를 남깁니다. 켤까요?";
+        (followup ? " DM 자동 답장도 켜져 있으면 게시물에 대한 첫 DM을 보냅니다." : "") + " 자동 수락을 켤까요?"
+      : "DM 자동 답장이 켜져 있으면 자동 수락한 게시물 본문을 Gemini에 보내 짧은 첫 DM을 작성하고 발송합니다. 이후 질문에는 글로 답하고, 질문이 없으면 하트를 남깁니다. 켤까요?";
     if (!current && !window.confirm(prompt)) return;
     setSaving(true);
     setActionError("");
@@ -126,12 +126,13 @@ export default function CollaborationSettings() {
       </div>
       <section className="space-y-3 border-t border-line pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold">수락 후 감사 DM과 하트</h3>
+          <h3 className="font-bold">수락 후 첫 DM과 하트</h3>
           <Badge tone={followup ? "green" : "gray"}>{followup === undefined ? "설치 확인 필요" : followup ? "켜짐" : "꺼짐"}</Badge>
         </div>
         <p className="text-sm leading-relaxed">
-          자동 수락과 DM 자동 답장이 모두 켜져 있으면 수락 직후 게시물 본문만 참고해 감사 DM을 한 번 보내요.
-          본문이 없거나 최근 24시간 안에 상대가 보낸 대화를 확인할 수 없으면 건너뛰어요.
+          자동 수락과 DM 자동 답장이 모두 켜져 있으면 게시물 본문에 담긴 이야기에 짧은 한 문장으로 답해요.
+          같은 계정에서 한 번에 여러 건을 보내면 가장 최근에 올린 글에만 답해요.
+          최신 글이나 본문, 최근 24시간 안에 상대가 보낸 대화를 확인할 수 없으면 건너뛰어요.
         </p>
         <div className="space-y-2 rounded-xl bg-background p-3 text-sm">
           <p className="font-semibold">이후 예약 시간에 상대의 답장을 모아서 확인해요.</p>
@@ -140,14 +141,14 @@ export default function CollaborationSettings() {
         </div>
         {local ? <p className="text-sm text-muted">미리보기에서는 DM과 하트를 보내지 않아요.</p> : (
           <div className="space-y-1 text-sm text-muted">
-            {data && !data.thanks ? <p>감사 DM 처리 기록을 확인할 수 없어요.</p> : null}
-            {data?.thanks?.map((a) => <p key={a.media_id} className="break-all">{koreaTime(a.attempted_at)} · {deliveries[a.dm_status ?? ""]} · {a.media_id}</p>)}
+            {data && !data.openings ? <p>첫 DM 처리 기록을 확인할 수 없어요.</p> : null}
+            {data?.openings?.map((a) => <p key={a.media_id} className="break-all">{koreaTime(a.attempted_at)} · {deliveries[a.dm_status ?? ""]} · {a.media_id}</p>)}
             {data?.lastHeart ? <p>최근 하트 · {koreaTime(data.lastHeart)}</p> : null}
           </div>
         )}
         <div className="flex justify-end">
           <Button type="button" aria-pressed={followup} onClick={() => void toggle("followup_enabled")} disabled={!canChangeFollowup || saving}>
-            {followup ? "감사 DM과 하트 끄기" : "감사 DM과 하트 켜기"}
+            {followup ? "첫 DM과 하트 끄기" : "첫 DM과 하트 켜기"}
           </Button>
         </div>
       </section>

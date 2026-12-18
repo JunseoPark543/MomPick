@@ -1,5 +1,5 @@
 import type { Db, Invite } from "./collaboration.ts";
-import { generateCollabThanks } from "../_shared/instagram-gemini.ts";
+import { generateCollabOpening } from "../_shared/instagram-gemini.ts";
 import { hasDmInstructions, validDmSettings } from "../_shared/instagram-dm-settings.ts";
 
 type MetaGet = (path: string, params: Record<string, string>) => Promise<unknown>;
@@ -107,7 +107,7 @@ async function newestPost(invites: Invite[], get: MetaGet, account: string): Pro
   return posts[0].time === posts[1].time ? null : posts[0].invite;
 }
 
-export async function thankCollaborator(
+export async function replyToCollaborator(
   invites: Invite[], db: Db, get: MetaGet, account: string, geminiKey: string,
   send: (sender: string, text: string) => Promise<string>,
 ): Promise<void> {
@@ -137,8 +137,8 @@ export async function thankCollaborator(
     }
     const target = await contact(get, account, username);
     if (!target) { await mark("skipped"); return; }
-    const text = await generateCollabThanks(caption, geminiKey, settings.model, settings.tone);
-    if (await latestIncoming(get, target.threadId, target.senderId, username) !== target.incomingId || !await ready(db)) {
+    const text = await generateCollabOpening(caption, geminiKey, settings.model, settings.tone);
+    if (!text || await latestIncoming(get, target.threadId, target.senderId, username) !== target.incomingId || !await ready(db)) {
       await mark("skipped"); return;
     }
     // Claim before the irreversible call. A crash or timeout leaves an explicit unknown, never an automatic retry.
