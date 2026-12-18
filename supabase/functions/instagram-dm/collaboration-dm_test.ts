@@ -1,0 +1,177 @@
+import { handleInstagramWebhook, type Config } from "./handler.ts";
+import { schedulerRequest } from "./scheduler_fixture.ts";
+import { generateCollabAction } from "../_shared/instagram-gemini.ts";
+
+const RealDate = Date;
+const now = RealDate.parse("2026-12-18T11:10:00+09:00");
+const time = (ms: number) => new RealDate(now - ms).toISOString();
+globalThis.Date = new Proxy(RealDate, {
+  construct(target, args) { return Reflect.construct(target, args.length ? args : [now]); },
+  get(target, key) { return key === "now" ? () => now : Reflect.get(target, key); },
+});
+
+const config: Config = {
+  accountId: "101", appSecret: "fake", metaToken: "fake", geminiKey: "fake",
+  supabaseUrl: "https://db.invalid", serviceKey: "test",
+};
+const caption = "오늘 처음으로 함께 공원에 다녀왔어요!";
+const settings = { tone: "warm", guidance: "answer questions", model: "gemini-3.5-flash-lite" };
+const user = { id: "202", username: "test_user" };
+const business = { id: "101" };
+type Message = { id: string; from: { id: string }; created_time: string; message?: string };
+const incoming = (id: string, message?: string): Message => ({ id, from: user, created_time: time(120000), message });
+const outbound = (id: string): Message => ({ id, from: business, created_time: time(180000), message: "초대해 주셔서 감사합니다." });
+
+type Options = {
+  noCaption?: boolean; disabled?: boolean; repliesOff?: boolean; mismatched?: boolean;
+  expired?: boolean; failedAccept?: boolean; manual?: boolean; failedDm?: boolean;
+  after?: Message[]; previous?: string; stop?: boolean; question?: boolean; timeout?: boolean;
+  malformed?: boolean; stopDuringThanks?: boolean; uncertainThanks?: boolean;
+};
+
+async function scenario(f: Options = {}) {
+  const old = globalThis.fetch;
+  let accepted = false, claimed = false, stage = "", attempts = 0, thanks = "", previous = "", decisions = 0;
+  const errors: string[] = [], sent: Record<string, unknown>[] = [], prompts: string[] = [];
+  const enabled = !f.disabled;
+  const json = (v: unknown, code = 200) => Promise.resolve(Response.json(v, { status: code }));
+  globalThis.fetch = (input, init) => {
+    const url = new URL(String(input));
+    const path = url.pathname;
+    const method = init?.method ?? "GET";
+    const body = JSON.parse(String(init?.body || "{}"));
+    if (url.hostname === "db.invalid") {
+      if (String(init?.body).includes(caption) || String(init?.body).includes("test_user")) errors.push("stored post");
+      if (path.endsWith("/instagram_dm_scheduler_secret")) return json([{ secret: "local" }]);
+      if (path.endsWith("/instagram_collab_control")) {
+        return json([{ enabled: !(f.stopDuringThanks && prompts.length), followup_enabled: enabled && !(f.stop && stage === "processing") }]);
+      }
+      if (path.endsWith("/rpc/claim_instagram_collab")) return json(accepted ? "duplicate" : "claimed");
+      if (path.endsWith("/instagram_collab_attempts")) {
+        if (method === "GET") {
+          if (url.searchParams.get("dm_sender_id") !== "eq.202" || url.searchParams.get("dm_account_id") !== "eq.101") errors.push("unbound");
+          return json(url.searchParams.get("last_reply_id") === "eq." + previous ? [{ id: "attempt" }] : []);
+        }
+        if (body.status === "accepted") accepted = true;
+        if (body.dm_status) thanks = body.dm_status;
+        if (body.last_reply_id) previous = body.last_reply_id;
+        return json([{}]);
+      }
+      if (path.endsWith("/instagram_dm_settings")) return json([settings]);
+      if (path.endsWith("/instagram_dm_control")) return json([{ enabled: !f.repliesOff, enabled_at: time(7200000) }]);
+      if (path.endsWith("/instagram_dm_schedule_slots")) return json([{ scheduled_at: time(60000) }]);
+      if (path.endsWith("/rpc/claim_instagram_dm_batch")) {
+        if (claimed) return json([]);
+        claimed = true; stage = "processing";
+        return json([{ message_id: "follow", sender_id: "202", instagram_account_id: "101", received_at: time(120000) }]);
+      }
+      if (path.endsWith("/instagram_dm_events")) { stage = body.status; return json([{}]); }
+    }
+    if (url.hostname === "graph.facebook.com") {
+      if (path.endsWith("/collaboration_invites")) {
+        if (method === "GET") return json({ data: [{ media_id: "987", media_owner_username: "test_user",
+          caption: f.noCaption ? " " : caption, media_url: "https://video.invalid" }] });
+        decisions++;
+        return json({ success: !f.failedAccept });
+      }
+      if (path.endsWith("/101/conversations")) {
+        const person = f.mismatched ? { ...user, username: "test_user2" } : user;
+        return json({ data: [{ id: "chat", participants: { data: [person, business] } }] });
+      }
+      if (path.endsWith("/chat")) {
+        attempts++;
+        if (stage) {
+          const messages = [...(f.after ?? []), outbound(f.previous ?? "thanks")];
+          if (f.manual && attempts === 4) messages.unshift(outbound("operator"));
+          return json({ messages: { data: messages } });
+        }
+        const first = incoming("invitation");
+        if (f.expired) first.created_time = time(86400001);
+        return json({ messages: { data: [f.manual && !f.after && attempts > 1 ? outbound("operator") : first] } });
+      }
+      if (path.endsWith("/101/messages") && method === "POST") {
+        if (!accepted || body.recipient?.id !== "202" || init?.redirect !== "error") errors.push("unsafe delivery");
+        sent.push(body);
+        if (f.failedDm) return json({ error: { code: 10 } }, 403);
+        if (f.uncertainThanks) return Promise.reject(new Error("timeout"));
+        if (body.sender_action === "react") {
+          if (f.timeout) return Promise.reject(new Error("timeout"));
+          return json({ success: true });
+        }
+        return json({ recipient_id: "202", message_id: stage ? "answer" : "thanks" });
+      }
+    }
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      if (!accepted) errors.push("premature generation");
+      prompts.push(JSON.stringify(body.contents));
+      let text = stage ? "안내할게요" : "초대해 주셔서 감사합니다.";
+      if (body.generationConfig) text = f.malformed ? "{}" : JSON.stringify({ isQuestion: !!f.question, reply: f.question ? "답변입니다" : "" });
+      return json({ candidates: [{ content: { parts: [{ text }] } }] });
+    }
+    errors.push(path); return json({}, 500);
+  };
+  try {
+    for (const job of (f.after ? ["collaboration", "collaboration", "dm", "dm"] : ["collaboration"])) {
+      const res = await handleInstagramWebhook(await schedulerRequest(job, "local"), config);
+      if (!res.ok) throw new Error("unexpected status " + res.status);
+    }
+    if (errors.length) throw new Error(errors.join(","));
+    return { accepted, thanks, decisions, stage, sent, prompts, previous };
+  } finally { globalThis.fetch = old; }
+}
+
+Deno.test("the invitation caption alone grounds a single thank-you after successful acceptance", async () => {
+  const run = await scenario({ after: [incoming("follow", "네 감사합니다 🥰")] });
+  if (!run.accepted || run.decisions !== 1 || run.thanks !== "sent" || run.prompts.length !== 1) throw new Error("duplicate or absent thanks");
+  if (run.prompts[0] !== JSON.stringify([{ role: "user", parts: [{ text: caption }] }])) throw new Error("extra input");
+  if (run.sent.length !== 2 || run.stage !== "reacted" || JSON.stringify(run.sent[1]) !== JSON.stringify({
+    recipient: { id: "202" }, sender_action: "react", payload: { message_id: "follow", reaction: "❤️" },
+  })) throw new Error("no single native heart");
+});
+
+Deno.test("declined or unclear acceptance, missing context, expired conversations and OFF do not send", async () => {
+  for (const option of [{ disabled: true }, { failedAccept: true }, { repliesOff: true }, { noCaption: true },
+    { expired: true }, { mismatched: true }, { manual: true }, { stopDuringThanks: true }]) {
+    const run = await scenario(option);
+    if (run.sent.length) throw new Error("unexpected thanks");
+  }
+  const failed = await scenario({ failedDm: true });
+  if (!failed.accepted || failed.thanks !== "failed" || failed.sent.length !== 1) throw new Error("lost acceptance");
+});
+
+Deno.test("a lost thank-you acknowledgement stays unknown without undoing the acceptance", async () => {
+  const run = await scenario({ uncertainThanks: true });
+  if (!run.accepted || run.thanks !== "unknown" || run.sent.length !== 1) throw new Error("retried or mislabelled DM");
+});
+
+Deno.test("a question without punctuation followed by thanks gets one text, not a heart", async () => {
+  const run = await scenario({ after: [incoming("follow", "감사해요"), incoming("ask", "다음에도 초대해도 되나요")], question: true });
+  if (run.sent.length !== 2 || run.previous !== "answer" || run.stage !== "sent" || run.sent[1].sender_action ||
+    !run.prompts[1].includes("되나요") || !JSON.stringify(run.sent[1]).includes("답변입니다")) throw new Error("missed grouped question");
+});
+
+Deno.test("natural non-questions get only a reaction and a timeout cannot trigger a fallback DM", async () => {
+  for (const timeout of [false, true]) {
+    const run = await scenario({ after: [incoming("follow", "함께해 주셔서 정말 기뻐요")], timeout });
+    if (run.sent.length !== 2 || run.sent[1].sender_action !== "react" || run.stage !== (timeout ? "unknown" : "reacted")) throw new Error("wrong reaction");
+  }
+});
+
+Deno.test("a manual reply, disabled follow-up, or invalid classification fails closed", async () => {
+  for (const opt of [{ manual: true }, { stop: true }, { malformed: true }]) {
+    const run = await scenario({ after: [incoming("follow", "정말 반가워요")], ...opt });
+    if (run.sent.length !== 1 || !["cancelled", "queued"].includes(run.stage)) throw new Error("unexpected action");
+  }
+});
+
+Deno.test("an unrelated prior DM keeps the existing text answer path", async () => {
+  const run = await scenario({ previous: "unrelated", after: [incoming("follow", "감사합니다")] });
+  if (run.sent.length !== 2 || !run.sent[1].message || run.sent[1].sender_action) throw new Error("unrelated reaction");
+});
+
+Deno.test("emoji and simple acknowledgements do not require an AI call", async () => {
+  for (const text of ["💕", "넵!!", "네네 ㅎㅎ", "감사합니다☺️"]) {
+    const action = await generateCollabAction([text], "", "", "", "");
+    if (action.kind !== "heart") throw new Error("expected a heart");
+  }
+});

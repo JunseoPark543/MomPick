@@ -1,8 +1,9 @@
 import { instagramIncomingTexts, type InstagramIncomingText } from "../_shared/instagram-webhook-events.ts";
-import { generateGeminiReply, type GeminiMessage } from "../_shared/instagram-gemini.ts";
+import { generateCollabAction, generateGeminiReply, type GeminiMessage } from "../_shared/instagram-gemini.ts";
 import { formatDmInstructions, hasDmInstructions, validDmSettings } from "../_shared/instagram-dm-settings.ts";
 import { dailyReplyTimes, withinReplyHours } from "../_shared/instagram-dm-schedule.ts";
-import { processCollaborationInvites } from "./collaboration.ts";
+import { processCollaborationInvites, type Db } from "./collaboration.ts";
+import { deliver, followupEnabled, thankCollaborator, type Delivery } from "./collaboration-dm.ts";
 
 export type Config = {
   appSecret: string; accountId: string; metaToken: string; geminiKey: string;
@@ -79,10 +80,18 @@ async function batchStillEnabled(config: Config, cutoff: string): Promise<boolea
   const control = Array.isArray(rows) ? record(rows[0]) : null;
   return control?.enabled === true && typeof control.enabled_at === "string" && Date.parse(control.enabled_at) <= Date.parse(cutoff);
 }
-function clipped(text: string): string {
-  const encoder = new TextEncoder(); let result = ""; let size = 0;
-  for (const character of text) { const bytes = encoder.encode(character).length; if (size + bytes > 1000) break; result += character; size += bytes; }
-  return result.trim();
+function lastOutbound(history: Message[], index: number, account: string) {
+  return history.slice(index + 1).find((m) => m.from?.id === account);
+}
+
+async function collabThread(db: Db, event: InstagramIncomingText, previous?: Message) {
+  if (!previous?.id) return null;
+  const query = "instagram_collab_attempts?status=eq.accepted&dm_status=eq.sent" +
+    "&dm_account_id=eq." + encodeURIComponent(event.accountId) + "&dm_sender_id=eq." + encodeURIComponent(event.senderId) +
+    "&last_reply_id=eq." + encodeURIComponent(previous.id);
+  const matched = await db(query + "&select=id&limit=1", "GET");
+  if (!Array.isArray(matched)) throw new Error("invalid_conversation_link");
+  return matched.length ? query : null;
 }
 
 async function groupStatus(config: Config, event: InstagramIncomingText, cutoff: string, from: string, to: string, retryAfter?: string): Promise<boolean> {
@@ -107,6 +116,9 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
     if (history.slice(0, index).some((message) => message.from?.id === event.senderId && message.message?.trim())) {
       await groupStatus(config, event, cutoff, "processing", "cancelled"); return;
     }
+    const store: Db = (path, method, body) => db(config, path, method, body);
+    const previous = lastOutbound(history, index, config.accountId);
+    const linked = await collabThread(store, event, previous);
     const messages: GeminiMessage[] = history.slice(index).reverse().flatMap((message): GeminiMessage[] => {
       if (!message.message?.trim()) return [];
       if (message.from?.id === config.accountId) return [{ role: "assistant", content: message.message }];
@@ -114,8 +126,17 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
       return [];
     });
     if (messages.at(-1)?.role !== "user") throw new Error("invalid_conversation");
-    const reply = clipped(await generateGeminiReply(messages, config.geminiKey, settings.model, formatDmInstructions(settings)));
-    if (!reply) throw new Error("empty_reply");
+    let delivery: Delivery;
+    if (linked && previous) {
+      if (!await followupEnabled(store)) { await groupStatus(config, event, cutoff, "processing", "cancelled"); return; }
+      const incoming = history.slice(index, history.indexOf(previous)).reverse()
+        .filter((m) => m.from?.id === event.senderId && m.message?.trim()).map((m) => m.message!);
+      const action = await generateCollabAction(incoming, previous.message ?? "", config.geminiKey, settings.model, formatDmInstructions(settings));
+      delivery = action.kind === "heart" ? { kind: "heart", messageId: event.messageId } : action;
+    } else {
+      const text = await generateGeminiReply(messages, config.geminiKey, settings.model, formatDmInstructions(settings));
+      delivery = { kind: "reply", text };
+    }
     const latest = await getMessages(config, event);
     const latestIndex = latest.findIndex((message) => message.id === event.messageId);
     if (latestIndex < 0 || latest[latestIndex].from?.id !== event.senderId || !latest[latestIndex].message?.trim()) throw new Error("message_not_yet_visible");
@@ -125,22 +146,28 @@ async function processScheduled(config: Config, event: InstagramIncomingText, cu
     if (latest.slice(0, latestIndex).some((message) => message.from?.id === event.senderId && message.message?.trim())) {
       await groupStatus(config, event, cutoff, "processing", "cancelled"); return;
     }
+    if (linked && (lastOutbound(latest, latestIndex, config.accountId)?.id !== previous?.id ||
+      latest[latestIndex].message !== history[index].message || !await followupEnabled(store))) {
+      await groupStatus(config, event, cutoff, "processing", "cancelled"); return;
+    }
     if (Date.now() - event.timestamp >= 24 * 60 * 60 * 1000) {
       await groupStatus(config, event, cutoff, "processing", "expired"); return;
     }
     if (!withinReplyHours(Date.now()) || !await batchStillEnabled(config, cutoff)) { await groupStatus(config, event, cutoff, "processing", "queued"); return; }
     if (!await groupStatus(config, event, cutoff, "processing", "sending")) return;
     sending = true;
-    const result = await fetch(`${graph}/${config.accountId}/messages`, {
-      method: "POST", redirect: "error", headers: { Authorization: `Bearer ${config.metaToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ recipient: { id: event.senderId }, message: { text: reply } }), signal: AbortSignal.timeout(20_000),
-    });
-    if (!result.ok || !record(await result.json())?.message_id) throw new Error("send_unconfirmed");
-    if (!await groupStatus(config, event, cutoff, "sending", "sent")) throw new Error("status_unconfirmed");
-  } catch {
+    const id = await deliver(`${graph}/${config.accountId}/messages`, config.metaToken, event.senderId, delivery);
+    if (linked && delivery.kind === "reply") {
+      const changed = await store(linked, "PATCH", { last_reply_id: id });
+      if (!Array.isArray(changed) || changed.length !== 1) throw new Error("link_unconfirmed");
+    }
+    const state = delivery.kind === "heart" ? "reacted" : "sent";
+    if (!await groupStatus(config, event, cutoff, "sending", state)) throw new Error("status_unconfirmed");
+  } catch (err) {
     console.error("Instagram scheduled reply failed", sending ? "send_unconfirmed" : "processing_failed");
     try {
-      await groupStatus(config, event, cutoff, sending ? "sending" : "processing", sending ? "unknown" : "queued", sending ? undefined : new Date(Date.now() + 5 * 60_000).toISOString());
+      const failure = err instanceof Error && err.message === "message_rejected" ? "failed" : "unknown";
+      await groupStatus(config, event, cutoff, sending ? "sending" : "processing", sending ? failure : "queued", sending ? undefined : new Date(Date.now() + 5 * 60_000).toISOString());
     } catch { /* preserve for review */ }
   }
 }
@@ -159,9 +186,13 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
   if (job !== "dm" && job !== "collaboration") return response(403);
   if (!await schedulerAuthorized(config, job, request.headers.get("x-mompik-scheduler-key"))) return response(403);
   if (job === "collaboration") {
+    const store: Db = (path, method, body) => db(config, path, method, body);
     await processCollaborationInvites(
-      (path, method, body) => db(config, path, method, body),
-      `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`, config.metaToken,
+      store, `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`, config.metaToken,
+      (invite) => thankCollaborator(
+        invite, store, (path, params) => graphGet(config, path, params), config.accountId, config.geminiKey,
+        (sender, text) => deliver(`${graph}/${config.accountId}/messages`, config.metaToken, sender, { kind: "reply", text }),
+      ),
     );
     return response(200);
   }

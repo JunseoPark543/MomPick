@@ -1,7 +1,8 @@
-type Db = (path: string, method: string, body?: unknown) => Promise<unknown>;
+export type Db = (path: string, method: string, body?: unknown) => Promise<unknown>;
+export type Invite = { media_id: string; caption?: string; media_owner_username?: string };
 type Result = "ok" | "more" | "limited" | "permission" | "failed" | "unknown";
 type GraphReply = {
-  data?: { media_id?: string }[];
+  data?: Invite[];
   paging?: { next?: string; cursors?: { after?: string } };
   success?: boolean;
   error?: { code?: number };
@@ -9,7 +10,9 @@ type GraphReply = {
 
 // Meta allows 300 list calls and 50 decisions per rolling 24 hours per account.
 // One poll per 15 min, up to 3 pages, and a database claim per decision.
-export async function processCollaborationInvites(db: Db, endpoint: string, token: string): Promise<void> {
+export async function processCollaborationInvites(
+  db: Db, endpoint: string, token: string, afterAccept?: (invite: Invite) => Promise<void>,
+): Promise<void> {
   const now = new Date();
   const cutoff = encodeURIComponent(new Date(now.getTime() - 14 * 60_000).toISOString());
   const rows = await db(
@@ -74,6 +77,11 @@ export async function processCollaborationInvites(db: Db, endpoint: string, toke
         if (!Array.isArray(changed) || changed.length !== 1) throw new Error("collab_status_unconfirmed");
         if (result !== "ok") return result;
         accepted++;
+        // A DM failure must never change an accepted post back into a pending operation.
+        if (control.followup_enabled === true && afterAccept) {
+          try { await afterAccept(invite); }
+          catch { console.error("Instagram collaboration DM status unavailable"); }
+        }
       }
       if (!paging?.next) return "ok";
       // Use only the cursor. Never follow a URL containing a token or another hostname.

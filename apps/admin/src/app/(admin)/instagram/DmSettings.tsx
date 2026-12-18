@@ -99,7 +99,7 @@ export default function DmSettings({ scheduleReady = false }: { scheduleReady?: 
     if (!enabled && storedSettings && (tone.trim() !== storedSettings.tone || guidance.trim() !== storedSettings.guidance || model !== storedSettings.model)) {
       setError("변경한 답장 설정을 먼저 저장해 주세요."); return;
     }
-    if (!local && !enabled && !window.confirm("다음 예약 시간부터 24시간 이내의 미답변 텍스트 DM을 Gemini로 처리해 실제 답장을 보냅니다. 자동 답장을 켤까요?")) return;
+    if (!local && !enabled && !window.confirm("다음 예약 시간부터 24시간 이내의 미답변 텍스트 DM을 처리합니다. 감사 DM과 하트도 켜져 있으면 공동게시물 자동 수락 직후 감사 DM을 보냅니다. 자동 답장을 켤까요?")) return;
     setToggling(true); setError("");
     try { await changeAutoReply(!enabled); setEnabled(!enabled); }
     catch {

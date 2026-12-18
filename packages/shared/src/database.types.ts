@@ -401,20 +401,32 @@ export type Database = {
       instagram_collab_attempts: {
         Row: {
           attempted_at: string
+          dm_account_id: string | null
+          dm_sender_id: string | null
+          dm_status: string | null
           id: string
+          last_reply_id: string | null
           media_id: string
           status: string
         }
         ComputedFields: never
         Insert: {
           attempted_at?: string
+          dm_account_id?: string | null
+          dm_sender_id?: string | null
+          dm_status?: string | null
           id?: string
+          last_reply_id?: string | null
           media_id: string
           status?: string
         }
         Update: {
           attempted_at?: string
+          dm_account_id?: string | null
+          dm_sender_id?: string | null
+          dm_status?: string | null
           id?: string
+          last_reply_id?: string | null
           media_id?: string
           status?: string
         }
@@ -423,6 +435,7 @@ export type Database = {
       instagram_collab_control: {
         Row: {
           enabled: boolean
+          followup_enabled: boolean
           id: boolean
           last_accepted: number
           last_checked_at: string | null
@@ -433,6 +446,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           enabled?: boolean
+          followup_enabled?: boolean
           id?: boolean
           last_accepted?: number
           last_checked_at?: string | null
@@ -442,6 +456,7 @@ export type Database = {
         }
         Update: {
           enabled?: boolean
+          followup_enabled?: boolean
           id?: boolean
           last_accepted?: number
           last_checked_at?: string | null

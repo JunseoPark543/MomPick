@@ -9,7 +9,7 @@ import CollaborationSettings from "./CollaborationSettings";
 type Event = { sender_id: string; status: string; received_at: string };
 type Slot = { scheduled_at: string };
 const labels: Record<string, string> = {
-  queued: "예약 답장 대기 중", processing: "답장 준비 중", sending: "전송 확인 중", failed: "답장 준비 실패", unknown: "전송 결과 확인 필요", expired: "24시간 경과 · 직접 확인 필요",
+  queued: "예약 답장 대기 중", processing: "답장 준비 중", sending: "전송 확인 중", failed: "답장 또는 하트 처리 실패", unknown: "전송 결과 확인 필요", expired: "24시간 경과 · 직접 확인 필요",
 };
 
 export default function DmStatus() {

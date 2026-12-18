@@ -29,7 +29,7 @@
 
 ## 4. 개발 — 다음 후보
 - [ ] 🤖 **울베베 로컬 시험 환경 보호**: 이 PC의 Docker Desktop 4.102 + Supabase CLI 3.1.0은 로컬 전용 네트워크를 지정해도 API·DB 포트를 모든 주소에 열었다. 2026-12-12 사용자 체험은 이 PC의 임시 도구로 모든 포트를 `127.0.0.1`에 명시적으로 묶고 확인한 후 실행 중이다. 재사용할 수 있는 안정적인 설정은 별도로 마련한다. [관련 Supabase 이슈](https://github.com/supabase/cli/issues/1397)
-- [ ] 🤝 **인스타그램 운영 전환** — 보조 계정의 DM 답장 단건 시험은 완료했다. 실제 초대 수락 시험은 사용자 요청으로 보류한다. 전체 자동화는 별도 요청이 있을 때 [배포 절차](DEPLOY.md)에 따라 반영한다. 운영 웹훅 수신과 예약 발송, 운영 토큰 만료와 권한, Gemini 유료 상태, 개인정보 안내를 확인한다. 다른 대기 초대도 수락될 수 있음을 운영자가 확인한 뒤에만 전체 수락을 켠다.
+- [ ] 🤝 **인스타그램 운영 전환** — 개별 수락과 시험 DM 성공을 확인했다. 실제 하트 반응, 운영 웹훅 수신과 예약 발송, 운영 토큰 만료와 권한, Gemini 유료 상태, 개인정보 안내를 점검한다. 향후 별도로 요청받으면 [배포 절차](DEPLOY.md)에 따라 반영한다. 자동 수락은 다른 대기 초대에도 적용되므로 운영 전환 전 대상과 설정을 확인한다.
 - [ ] 🤝 스토리 태그 처리. 목표는 원본을 맘픽 스토리에 다시 공유하는 것이다. Meta 공개 API에서 태그 알림 수신은 지원하며, 인스타그램의 원본 스토리 다시 공유 동작에 해당하는 API는 확인되지 않았다. [Meta 알림 형식](https://developers.facebook.com/documentation/instagram-platform/webhooks/examples) · [Meta 게시 API](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 - [ ] 🤝 피드·릴스 업로드. 사진 여러 장을 한 피드로 올리는 기능이 필요한지 확인한다. [Meta 게시 API](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
 - [ ] 🤝 댓글 자동 답글과 비공개 답장. 어떤 댓글에 반응할지 사용자에게 확인한다. 맘픽 게시물 댓글에 공개 답글을 달거나, 댓글이 달린 뒤 7일 내 비공개 답장을 한 번 보낼 수 있다. [Meta 댓글 API](https://developers.facebook.com/documentation/instagram-platform/comment-moderation) · [Meta 비공개 답장 API](https://developers.facebook.com/documentation/instagram-platform/private-replies)
@@ -61,6 +61,7 @@
 
 ## 끝난 것
 - [x] 인스타그램 공동게시물 자동 수락과 예약 답장 로컬 통합 시험. 운영 주소 분리, 요청 서명, 관리자 스위치 분리, 24시간 한도·중복 방지와 자동화가 꺼진 상태를 검증했다. 실제 운영 반영은 별도다 (2026-12-18).
+- [x] 수락 직후 본문 기반 감사 DM, 이후 질문에는 글 답장, 질문이 없을 때 하트만 남기는 흐름과 관리자 설정을 로컬에서 검증했다 (2026-12-18).
 - [x] 관리자 웹 `/instagram`에서 맘픽이 먼저 보낸 예시 DM과 보호자의 공동게시물 문의를 로컬 AI가 이어서 답장하는 흐름 제공 (2026-12-02)
 - [x] 신고 등록 권한의 무한 반복 오류 수정: 다른 회원 글 신고 성공·본인 글 신고 차단, 채팅 신고 권한은 별도 내부 확인 함수로 유지 (2026-11-17)
 - [x] 관리자 운영 한 바퀴 시험: 팩트 체크·베스트·글 숨김·신고 확인·살균 예정/완료 → 구매자 웹 반영·작업 기록 5건 확인, 시험 데이터 원복 (2026-11-17)

@@ -5,7 +5,7 @@ begin
   if exists (select 1 from public.instagram_dm_scheduler_secret where project_ref is not null) then
     raise exception 'Use an unbound test database';
   end if;
-  if exists (select 1 from public.instagram_collab_control where enabled)
+  if exists (select 1 from public.instagram_collab_control where enabled or followup_enabled)
      or exists (select 1 from public.instagram_dm_control where enabled) then
     raise exception 'Automation must be off in the test database';
   end if;
@@ -15,6 +15,9 @@ begin
   if has_table_privilege('anon','public.instagram_collab_control','select')
     or has_table_privilege('authenticated','public.instagram_dm_scheduler_secret','select')
     or has_column_privilege('authenticated','public.instagram_collab_control','last_result','update')
+    or has_column_privilege('service_role','public.instagram_collab_control','followup_enabled','update')
+    or has_column_privilege('authenticated','public.instagram_collab_attempts','last_reply_id','update')
+    or has_column_privilege('anon','public.instagram_collab_attempts','dm_sender_id','select')
     or has_column_privilege('service_role','public.instagram_collab_control','enabled','update')
     or has_function_privilege('authenticated','public.claim_instagram_collab(text)','execute')
     or has_function_privilege('anon','public.claim_instagram_collab(text)','execute')
@@ -31,7 +34,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = '3c196108-03fd-46c3-bc11-df6bbd46b1bc';
 do $$
 begin
-  update public.instagram_collab_control set enabled = true where id;
+  update public.instagram_collab_control set enabled = true, followup_enabled = true where id;
   if found or exists (select 1 from public.instagram_collab_control) then
     raise exception 'Non-admin has access';
   end if;
@@ -44,6 +47,11 @@ end $$;
 set local role authenticated;
 set local request.jwt.claim.sub = 'd38ad8a3-cd86-4989-8ea3-840cc84e55bb';
 update public.instagram_collab_control set enabled = true where id and not enabled;
+update public.instagram_collab_control set followup_enabled = true where id;
+do $$ begin
+  if not exists(select 1 from public.instagram_collab_control where enabled and followup_enabled)
+    then raise exception 'Admin opt-in unavailable'; end if;
+end $$;
 
 set local role service_role;
 do $$
@@ -59,6 +67,20 @@ begin
   if public.claim_instagram_collab('102') <> 'claimed' then raise exception 'Eligible retry failed'; end if;
   insert into public.instagram_collab_attempts(media_id,status)
     select n::text,'accepted' from generate_series(200,246) as n;
+  update public.instagram_collab_attempts set dm_status='unknown'
+    where media_id='200' and status='accepted' and dm_status is null;
+  update public.instagram_collab_attempts set dm_status='unknown'
+    where media_id='200' and status='accepted' and dm_status is null;
+  if found then raise exception 'Thank-you claimed twice'; end if;
+  update public.instagram_collab_attempts set dm_status='sent',dm_account_id='123',dm_sender_id='456',last_reply_id='thanks'
+    where media_id='200' and dm_status='unknown';
+  if not found then raise exception 'Delivery not linked'; end if;
+  begin
+    update public.instagram_collab_attempts set dm_status='sent',dm_account_id='123',dm_sender_id='456',last_reply_id='thanks'
+      where media_id='201';
+    raise exception 'Duplicate linked message';
+  exception when unique_violation then null;
+  end;
   if public.claim_instagram_collab('103') <> 'limited' then raise exception '24h limit failed'; end if;
 end $$;
 
@@ -75,13 +97,16 @@ begin
     or not exists(select 1 from public.instagram_dm_events where message_id='expired' and status='expired')
     or not exists(select 1 from public.instagram_dm_events where message_id='interrupted' and status='unknown')
     then raise exception 'Incorrect DM grouping or status'; end if;
+  update public.instagram_dm_events set status='reacted' where status='processing';
+  if exists(select * from public.claim_instagram_dm_batch(now())) then raise exception 'Reaction repeated'; end if;
 end $$;
 
 set local role authenticated;
 do $$
 begin
   if (select count(*) from public.instagram_collab_attempts) <> 50 then raise exception 'Admin audit unavailable'; end if;
-  if not exists (select 1 from public.admin_actions where target_table = 'instagram_collab_control')
+  if not exists (select 1 from public.admin_actions where target_table = 'instagram_collab_control'
+     and detail -> 'new' ->> 'followup_enabled' = 'true')
     then raise exception 'Admin action not recorded'; end if;
 end $$;
 update public.instagram_collab_control set enabled = false where id;
