@@ -2,8 +2,8 @@ import { instagramIncomingTexts, type InstagramIncomingText } from "../_shared/i
 import { generateCollabAction, generateGeminiReply, type GeminiMessage } from "../_shared/instagram-gemini.ts";
 import { formatDmInstructions, hasDmInstructions, validDmSettings } from "../_shared/instagram-dm-settings.ts";
 import { dailyReplyTimes, withinReplyHours } from "../_shared/instagram-dm-schedule.ts";
-import { processCollaborationInvites, type Db, type Invite } from "./collaboration.ts";
-import { deliver, followupEnabled, replyToCollaborator, type Delivery } from "./collaboration-dm.ts";
+import { observeInvites, processCollaborationInvites, type Db, type Invite } from "./collaboration.ts";
+import { deliver, replyToCollaborator, type Delivery } from "./collaboration-dm.ts";
 import { handleReplyNow, type ReplyOutcome } from "./reply-now.ts";
 import type { AlertSink } from "./alerts.ts";
 
@@ -74,12 +74,9 @@ async function getMessages(config: Config, event: InstagramIncomingText): Promis
   if (!Array.isArray(messages)) throw new Error("messages_unavailable");
   return messages as Message[];
 }
-async function autoReplyEnabled(config: Config): Promise<boolean> {
-  const rows = await db(config, "instagram_dm_control?id=eq.true&select=enabled", "GET");
-  return Array.isArray(rows) && record(rows[0])?.enabled === true;
-}
-async function batchStillEnabled(config: Config, cutoff: string): Promise<boolean> {
-  const rows = await db(config, "instagram_dm_control?id=eq.true&select=enabled,enabled_at", "GET");
+async function batchEnabled(config: Config, kind: "collab" | "dm", cutoff: string): Promise<boolean> {
+  if (!withinReplyHours(Date.now())) return false;
+  const rows = await db(config, `instagram_${kind}_control?id=eq.true&select=enabled,enabled_at`, "GET");
   const control = Array.isArray(rows) ? record(rows[0]) : null;
   return control?.enabled === true && typeof control.enabled_at === "string" && Date.parse(control.enabled_at) <= Date.parse(cutoff);
 }
@@ -107,14 +104,13 @@ async function processConversation(
   config: Config, event: InstagramIncomingText, cutoff: string, mode: "scheduled" | "manual",
 ): Promise<ReplyOutcome> {
   const manual = mode === "manual";
-  const allowed = () => manual || (withinReplyHours(Date.now()) && batchStillEnabled(config, cutoff));
   async function stop(status: "expired" | "cancelled" | "queued"): Promise<ReplyOutcome> {
     await groupStatus(config, event, cutoff, "processing", status);
     return status === "cancelled" ? "skipped" : status;
   }
   let sending = false;
   try {
-    if (!await allowed()) return await stop("queued");
+    if (!manual && !withinReplyHours(Date.now())) return await stop("queued");
     const rows = await db(config, "instagram_dm_settings?id=eq.true&select=tone,guidance,model", "GET");
     const settings = Array.isArray(rows) ? rows[0] : null;
     if (!validDmSettings(settings) || !hasDmInstructions(settings)) return await stop("queued");
@@ -130,6 +126,10 @@ async function processConversation(
     const store: Db = (path, method, body) => db(config, path, method, body);
     const previous = lastOutbound(history, index, config.accountId);
     const linked = await collabThread(store, event, previous);
+    // A previous manual outbound ends the collaboration thread. Never fall back
+    // to a general AI reply just because collaboration automation was disabled.
+    const allowed = () => manual || batchEnabled(config, linked ? "collab" : "dm", cutoff);
+    if (!await allowed()) return await stop("queued");
     const messages: GeminiMessage[] = history.slice(index).reverse().flatMap((message): GeminiMessage[] => {
       if (!message.message?.trim()) return [];
       if (message.from?.id === config.accountId) return [{ role: "assistant", content: message.message }];
@@ -139,7 +139,6 @@ async function processConversation(
     if (messages.at(-1)?.role !== "user") throw new Error("invalid_conversation");
     let delivery: Delivery;
     if (linked && previous) {
-      if (!manual && !await followupEnabled(store)) return await stop("cancelled");
       const incoming = history.slice(index, history.indexOf(previous)).reverse()
         .filter((m) => m.from?.id === event.senderId && m.message?.trim()).map((m) => m.message!);
       const action = await generateCollabAction(incoming, previous.message ?? "", config.geminiKey, settings.model, formatDmInstructions(settings));
@@ -157,8 +156,8 @@ async function processConversation(
     if (latest.slice(0, latestIndex).some((message) => message.from?.id === event.senderId && message.message?.trim())) {
       return await stop("cancelled");
     }
-    if (linked && (lastOutbound(latest, latestIndex, config.accountId)?.id !== previous?.id ||
-      latest[latestIndex].message !== history[index].message || (!manual && !await followupEnabled(store)))) {
+    if (lastOutbound(latest, latestIndex, config.accountId)?.id !== previous?.id ||
+      latest[latestIndex].message !== history[index].message) {
       return await stop("cancelled");
     }
     if (Date.now() - event.timestamp >= 24 * 60 * 60 * 1000) {
@@ -198,11 +197,11 @@ async function schedulerAuthorized(config: Config, job: string, supplied: string
     await validSignature(secret, new TextEncoder().encode(job + ":" + match[1]), match[2]);
 }
 
-function openConversation(config: Config, store: Db, invites: Invite[], usedEmojis: Set<string>, mode: "automatic" | "manual") {
+function openConversation(config: Config, store: Db, invites: Invite[], usedEmojis: Set<string>, cutoff: string | null) {
   return replyToCollaborator(
     invites, store, (path, params) => graphGet(config, path, params), config.accountId, config.geminiKey,
     (sender, text) => deliver(`${graph}/${config.accountId}/messages`, config.metaToken, sender, { kind: "reply", text }),
-    usedEmojis, config.alerts, mode,
+    usedEmojis, config.alerts, () => cutoff === null ? Promise.resolve(true) : batchEnabled(config, "collab", cutoff),
   );
 }
 
@@ -210,14 +209,10 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
   const job = request.headers.get("x-mompik-job");
   if (job !== "dm" && job !== "collaboration") return response(403);
   if (!await schedulerAuthorized(config, job, request.headers.get("x-mompik-scheduler-key"))) return response(403);
+  const store: Db = (path, method, body) => db(config, path, method, body);
+  const endpoint = `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`;
   if (job === "collaboration") {
-    const store: Db = (path, method, body) => db(config, path, method, body);
-    const usedEmojis = new Set<string>();
-    await processCollaborationInvites(
-      store, `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`, config.metaToken,
-      (invites) => openConversation(config, store, invites, usedEmojis, "automatic"),
-      config.alerts,
-    );
+    await observeInvites(store, endpoint, config.metaToken, config.alerts);
     return response(200);
   }
   if (!config.geminiKey.trim()) return response(503);
@@ -225,17 +220,27 @@ async function scheduledTick(config: Config, request: Request): Promise<Response
   const day = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const slots = dailyReplyTimes(day).map((scheduled_at, slot) => ({ day, slot, scheduled_at }));
   await db(config, "instagram_dm_schedule_slots?on_conflict=day,slot", "POST", slots, "resolution=ignore-duplicates,return=minimal");
-  const controlRows = await db(config, "instagram_dm_control?id=eq.true&select=enabled,enabled_at", "GET");
-  const control = Array.isArray(controlRows) ? record(controlRows[0]) : null;
-  if (control?.enabled !== true || typeof control.enabled_at !== "string") return response(200);
+  const slotRows = await db(config, `instagram_dm_schedule_slots?day=eq.${day}&scheduled_at=lte.${encodeURIComponent(now.toISOString())}&order=scheduled_at.desc&limit=1`, "GET");
+  const cutoff = Array.isArray(slotRows) ? record(slotRows[0])?.scheduled_at : null;
+  if (typeof cutoff !== "string") return response(200);
+  const age = now.getTime() - Date.parse(cutoff);
+  if (!Number.isFinite(age) || age < 0 || age >= 90 * 60_000) return response(200);
+  const [collab, general] = await Promise.all([batchEnabled(config, "collab", cutoff), batchEnabled(config, "dm", cutoff)]);
+  if (!collab && !general) return response(200);
   const settingsRows = await db(config, "instagram_dm_settings?id=eq.true&select=tone,guidance,model", "GET");
   const settings = Array.isArray(settingsRows) ? settingsRows[0] : null;
   if (!validDmSettings(settings) || !hasDmInstructions(settings)) return response(200);
-  const slotRows = await db(config, `instagram_dm_schedule_slots?day=eq.${day}&scheduled_at=lte.${encodeURIComponent(now.toISOString())}&order=scheduled_at.desc&limit=1`, "GET");
-  const cutoff = Array.isArray(slotRows) ? record(slotRows[0])?.scheduled_at : null;
-  if (typeof cutoff !== "string" || Date.parse(cutoff) < Date.parse(control.enabled_at) || now.getTime() - Date.parse(cutoff) >= 90 * 60 * 1000) return response(200);
+  // Only the scheduled minute admits new invites. Later ticks drain messages
+  // that were already queued at the cutoff, never replies to this slot's DM.
+  if (collab && age < 60_000) {
+    const usedEmojis = new Set<string>();
+    await processCollaborationInvites(
+      store, endpoint, config.metaToken, cutoff,
+      (invites) => openConversation(config, store, invites, usedEmojis, cutoff), config.alerts,
+    );
+  }
   for (let i = 0; i < 3 && Date.now() - now.getTime() < 45_000; i++) {
-    if (!await autoReplyEnabled(config)) break;
+    if (!withinReplyHours(Date.now())) break;
     const claimed = await db(config, "rpc/claim_instagram_dm_batch", "POST", { p_cutoff: cutoff });
     const item = Array.isArray(claimed) ? record(claimed[0]) : null;
     if (!item) break;
@@ -252,7 +257,7 @@ export async function handleInstagramWebhook(request: Request, config: Config): 
     return handleReplyNow(request, config, {
       store, endpoint: `${graph}/${encodeURIComponent(config.accountId)}/collaboration_invites`,
       get: (path, params) => graphGet(config, path, params),
-      open: (invites) => openConversation(config, store, invites, new Set(), "manual"),
+      open: (invites) => openConversation(config, store, invites, new Set(), null),
       reply: (event, cutoff) => processConversation(config, event, cutoff, "manual"),
     });
   }

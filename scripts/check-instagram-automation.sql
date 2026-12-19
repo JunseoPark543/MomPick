@@ -15,6 +15,8 @@ begin
   if has_table_privilege('anon','public.instagram_collab_control','select')
     or has_table_privilege('authenticated','public.instagram_dm_scheduler_secret','select')
     or has_column_privilege('authenticated','public.instagram_collab_control','last_result','update')
+    or has_column_privilege('authenticated','public.instagram_collab_control','enabled_at','update')
+    or has_column_privilege('authenticated','public.instagram_collab_control','last_slot_at','update')
     or has_column_privilege('service_role','public.instagram_collab_control','followup_enabled','update')
     or has_column_privilege('authenticated','public.instagram_collab_attempts','last_reply_id','update')
     or has_column_privilege('anon','public.instagram_collab_attempts','dm_sender_id','select')
@@ -81,16 +83,27 @@ rollback to savepoint manual_checks;
 
 set local role authenticated;
 set local request.jwt.claim.sub = 'd38ad8a3-cd86-4989-8ea3-840cc84e55bb';
-update public.instagram_collab_control set enabled = true where id and not enabled;
-update public.instagram_collab_control set followup_enabled = true where id;
 do $$ begin
-  if not exists(select 1 from public.instagram_collab_control where enabled and followup_enabled)
+  begin
+    update public.instagram_collab_control set enabled = true where id;
+    raise exception 'Acceptance cannot be enabled alone';
+  exception when check_violation then null; end;
+end $$;
+update public.instagram_collab_control set enabled = true, followup_enabled = true where id and not enabled;
+do $$ begin
+  if not exists(select 1 from public.instagram_collab_control where enabled and followup_enabled and enabled_at = now())
     then raise exception 'Admin opt-in unavailable'; end if;
 end $$;
 
 set local role service_role;
 do $$
 begin
+  if public.claim_instagram_collab('101') <> 'closed' then raise exception 'Off-schedule acceptance'; end if;
+  update public.instagram_collab_control set last_slot_at = now() where id;
+  if public.claim_instagram_collab('101') <> 'closed' then raise exception 'No slot was scheduled'; end if;
+  insert into public.instagram_dm_schedule_slots(day,slot,scheduled_at) values ('2100-01-01',0,now());
+  update public.instagram_collab_control set last_slot_at = now() where id and last_slot_at < now();
+  if found then raise exception 'Same slot processed twice'; end if;
   if public.claim_instagram_collab('101') <> 'claimed' then raise exception 'Claim failed'; end if;
   update public.instagram_collab_attempts set status = 'unknown' where media_id = '101';
   if public.claim_instagram_collab('101') <> 'duplicate' then raise exception 'Uncertain action retried'; end if;
@@ -122,11 +135,14 @@ end $$;
 
 insert into public.instagram_dm_events(message_id, instagram_account_id, sender_id, received_at, status, updated_at)
 values ('older','123','456',now() - interval '4 minutes','queued',now()),
+       ('general','123','general',now() - interval '5 minutes','queued',now()),
        ('newer','123','456',now() - interval '2 minutes','queued',now()),
        ('expired','123','789',now() - interval '25 hours','queued',now()),
        ('interrupted','123','789',now() - interval '7 minutes','sending',now() - interval '6 minutes');
 do $$
 begin
+  if exists(select * from public.claim_instagram_dm_batch(now())) then raise exception 'Overlapping acceptance and replies'; end if;
+  update public.instagram_collab_control set last_checked_at = now() where id;
   if (select message_id from public.claim_instagram_dm_batch(now())) is distinct from 'newer'
     then raise exception 'Wrong DM in batch'; end if;
   if (select count(*) from public.instagram_dm_events where status='processing') <> 2
@@ -134,7 +150,9 @@ begin
     or not exists(select 1 from public.instagram_dm_events where message_id='interrupted' and status='unknown')
     then raise exception 'Incorrect DM grouping or status'; end if;
   update public.instagram_dm_events set status='reacted' where status='processing';
-  if exists(select * from public.claim_instagram_dm_batch(now())) then raise exception 'Reaction repeated'; end if;
+  if exists(select * from public.claim_instagram_dm_batch(now())) then raise exception 'Reaction repeated or general DM claimed'; end if;
+  if not exists(select 1 from public.instagram_dm_events where message_id='general' and status='queued')
+    then raise exception 'General message lost while disabled'; end if;
 end $$;
 
 set local role authenticated;
@@ -145,9 +163,14 @@ begin
      and detail -> 'new' ->> 'followup_enabled' = 'true')
     then raise exception 'Admin action not recorded'; end if;
 end $$;
-update public.instagram_collab_control set enabled = false where id;
+update public.instagram_collab_control set enabled = false, followup_enabled = false where id;
+update public.instagram_dm_control set enabled = true where id;
 set local role service_role;
 do $$ begin
   if public.claim_instagram_collab('104') <> 'closed' then raise exception 'Disable failed'; end if;
+  if exists(select * from public.claim_instagram_dm_batch(now() - interval '1 second'))
+    then raise exception 'Processed a past batch'; end if;
+  if (select message_id from public.claim_instagram_dm_batch(now())) is distinct from 'general'
+    then raise exception 'General DM switch failed'; end if;
 end $$;
 rollback;

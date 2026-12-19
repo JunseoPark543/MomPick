@@ -103,24 +103,27 @@
 - 관리자 웹의 로컬 `.env.local`에서 `META_INSTAGRAM_TEST_ACCESS_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL`을 읽는다. 보조 계정의 텍스트 대화로 Gemini 답장을 생성하며, 로컬에서 저장된 답장 설정이 있으면 적용하고 없으면 미리보기의 임시 안내를 사용한다. 대화 텍스트는 Gemini에 전달된다.
 - 중복 전송 방지에 필요한 메시지 ID와 시험 상태는 PC 임시 폴더에 보관하며 DM 본문은 저장하지 않는다. 실제 DM 시험은 개발 서버와 Node 24에서만 제공한다. 보조 인스타그램 계정에서 고정 답장과 Gemini가 생성한 실제 답장을 각각 받은 것을 사용자가 확인했다.
 
-### 인스타그램 공동게시물과 DM 운영 준비 (2026-12-18)
+### 인스타그램 공동게시물과 DM 운영 준비
 
-**2026-12-18 배포 완료** — `3f9f810` 웹 4곳과 `instagram-dm` 버전 9를 배포하고, 아래 DB 변경 세 건과 운영 예약 서버 연결까지 마쳤다. 기존 운영 환경에서는 설치 단계를 다시 실행할 필요가 없다. 자동 수락·DM 자동 답장·감사 DM과 하트는 모두 꺼 두었다. 세 기능을 모두 끄면 정기 확인은 계속되며 실제 수락·발송은 멈춘다.
+**2026-12-19 공동게시물 예약 변경은 로컬 검증 완료, 운영 반영 전이다.** 기존 운영 환경에는 `20261219033238_instagram_collaboration_schedule.sql`을 적용하고 `instagram-dm` 함수와 관리자 웹을 순서대로 반영한다. 기존 예약 주소와 두 예약 작업은 유지한다. 새 설정에서는 ‘공동게시물 자동 수락과 답장’과 ‘일반 DM 자동 답장’을 따로 켜고 끈다. 이전 세 스위치 중 일부만 켜져 있으면 새로 발송이 시작되지 않도록 공동게시물 자동화를 끈 상태로 전환한다. 일반 DM 설정은 유지한다. 배포 확인 시 스위치를 임의로 켜지 않는다.
+
+**2026-12-18 배포 기록** — `3f9f810` 웹 4곳과 `instagram-dm` 버전 9를 배포했다. DB 변경 `20261205165429`, `20261218053100`, `20261218065000`과 운영 예약 서버 연결을 마쳤다. 당시 자동 수락·DM 자동 답장·감사 DM과 하트는 모두 꺼 두었다.
 
 - `@mompik_2026` 계정 연결, Meta의 메시지 구독과 `instagram_basic`, `instagram_manage_messages` 권한을 로컬 연결로 확인했다. 운영 서버의 토큰 유효성, 실제 알림 전달과 Gemini 유료 상태는 별도 확인한다. 관리자 웹은 `INSTAGRAM_AUTO_REPLY_ENABLED=true`, `META_APP_SECRET`, `META_INSTAGRAM_WEBHOOK_VERIFY_TOKEN`, `NEXT_PUBLIC_SUPABASE_URL`을 사용한다. 콜백은 `https://admin.mompik.com/api/instagram/webhook`이다.
 - Supabase 함수에 `META_APP_SECRET`, `META_INSTAGRAM_ACCOUNT_ID`, `META_INSTAGRAM_ACCESS_TOKEN`, `GEMINI_API_KEY`가 필요하다. 운영 답장 모델은 관리자 설정을 따른다. 관리자 웹에는 서비스 키를 넣지 않는다.
-- [Meta 공동게시물 문서](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/collaboration)의 계정별 24시간 조회 300회·수락 또는 거절 50회 제한을 고려해 15분 간격, 한 번에 최대 3페이지·수락 5건으로 처리한다. 별도 사용량 제한도 걸릴 수 있다. 다른 곳에서 처리한 건수는 이 서버의 집계에 포함되지 않는다. 수락 결과가 불확실한 게시물은 직접 확인한다.
+- [Meta 공동게시물 문서](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/collaboration)의 계정별 24시간 조회 300회·수락 또는 거절 50회 제한을 고려해 한 번에 최대 3페이지를 조회하고 예약 한 번에 최대 5건을 수락한다. 남은 초대는 다음 예약에 확인한다. 알림·수동 조회와 다른 도구도 사용량에 영향을 준다. 수락 결과가 불확실한 게시물은 직접 확인한다.
 - [Supabase 예약 실행](https://supabase.com/docs/guides/functions/schedule-functions)에 사용하는 주소는 각 DB의 프로젝트 참조값이 설정된 뒤에만 생성된다. 서명은 작업별로 2분간 유효하다. 예약 요청은 서명만 전달하며 장기 비밀값을 대기열에 넣지 않는다. 운영 DB를 복제할 때는 예약 작업을 먼저 중단하고 대상 참조값과 서명용 비밀을 초기화한다.
 
 #### 새 환경에 적용하는 순서와 운영 스위치
 
-1. 세 스위치가 모두 꺼진 상태에서 `supabase migration list --remote`와 `supabase db push --remote --include-all --dry-run`으로 대기 변경을 확인한다. 과거 미적용 `20261205165429`, `20261218053100`, `20261218065000` 세 건의 순서와 내용을 확인한다. 이전 예약 SQL을 이미 사용한 환경에는 새 주소 칸과 서명 함수가 별도로 필요하다.
-2. 위 세 변경을 검토한 뒤 `supabase db push --remote --include-all`로 적용하고 `supabase db advisors --remote --type security`로 확인한다. 초기 `project_ref`는 비어 있어 예약 서버를 호출하지 않는다. 가입 회원은 관리자일 때만 설정 및 처리 기록을 볼 수 있으며 공동게시물 설정에서는 스위치만 바꿀 수 있다.
+1. `supabase migration list --remote`와 `supabase db push --remote --include-all --dry-run`으로 대기 변경과 순서를 확인한다. 이전 예약 SQL을 이미 사용한 환경에는 새 주소 칸과 서명 함수가 별도로 필요하다.
+2. 변경을 검토한 뒤 `supabase db push --remote --include-all`로 적용하고 `supabase db advisors --remote --type security`로 확인한다. 초기 `project_ref`는 비어 있어 예약 서버를 호출하지 않는다. 관리자만 스위치를 바꿀 수 있고, 서버가 활성화 시각과 마지막 예약 처리 시각을 관리한다.
 3. `supabase functions deploy instagram-dm`으로 예약 처리 코드를 반영한다. 서명 검증을 사용하므로 `supabase/config.toml`의 `verify_jwt = false`를 유지한다. 관리자 웹 및 구매자 개인정보 안내도 반영하고 실제 주소에서 확인한다. DB는 메시지 본문이나 게시물 사진을 보관하지 않는다. 처리 식별자·시각·결과는 14일 경과 후 매시간 지운다.
-4. 대상 프로젝트를 확인하고 DB 관리 권한으로 `public.instagram_dm_scheduler_secret`의 단일 행에 **그 환경의** `project_ref`만 설정한다. 참조값은 소문자·숫자 20자다. 격리 시험 환경의 기본값은 항상 NULL이다. DM 예약은 한국 시간 08시부터 23시 59분까지 매분, 공동게시물은 15분마다 확인한다. 자동화가 꺼져 있으면 시각과 연결 상태만 갱신한다.
+4. 새 환경은 대상 프로젝트를 확인하고 DB 관리 권한으로 `public.instagram_dm_scheduler_secret`의 단일 행에 **그 환경의** `project_ref`만 설정한다. 참조값은 소문자·숫자 20자다. 격리 시험 환경은 항상 NULL로 둔다. `dm` 작업은 한국 시간 08시부터 23시 59분까지 매분 오늘의 다섯 예약 시각을 확인한다. `collaboration` 작업은 15분마다 연결 상태와 알림용 초대만 확인하며 수락이나 DM 발송을 하지 않는다.
 5. 관리자 웹의 인스타그램 메뉴에서 연결 시각과 오늘의 답장 시간 5개를 확인한다. **운영 스위치는 전체 대상에 적용된다.** 자동 수락은 기존 대기 초대까지 모든 계정에 적용된다. DM은 꺼진 동안 들어온 24시간 이내 텍스트도 처리한다. 각각 켜기 전에 운영 범위를 확인한다. 중단할 때는 해당 스위치를 끈다. 이미 요청한 수락·전송은 되돌릴 수 없다.
-   - ‘첫 DM과 하트’ 스위치는 기본으로 꺼져 있다. 이 기능과 DM 자동 답장이 켜져 있고, 자동 수락에 성공하면 예약 시간과 별도로 첫 DM을 한 번 보낸다. 같은 계정에서 여러 건을 함께 수락하면 가장 최근 게시물 본문에만 짧게 반응한다. 게시 시각 비교가 불가능하거나 감사 인사가 감지되면 보내지 않는다. 초대자와 정확히 일치하는 1대1 대화의 최근 24시간 안에 상대가 보낸 마지막 메시지가 있어야 한다. 본문이 없거나 대화가 불분명하면 건너뛴다. Meta가 발송을 거부하거나 결과가 불확실하면 재발송하지 않는다. 자동 수락만 켜도 게시물은 공개되므로 스위치 조합을 먼저 확인한다.
-   - 첫 DM의 발신 번호와 대화 상대가 일치하는 후속 텍스트는 기존 예약 시간에 모아서 판정한다. 질문은 한 번 답하고 새 발신 번호로 연결을 이어간다. 질문이 없으면 [Meta 메시지 반응](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api/)으로 마지막 메시지에 하트만 남긴다. 관리자가 먼저 답장한 건은 건너뛴다. 하트까지 중단하려면 ‘첫 DM과 하트’ 또는 ‘DM 자동 답장’을 끈다. 저장된 연결 정보는 수락 시도 기록과 함께 14일 후 정리된다.
+   - **공동게시물 자동 수락과 답장**을 켜면 다음 예약 시간부터 초대를 수락하고 바로 첫 DM을 보낸다. 일반 DM 자동 답장이 꺼져 있어도 작동한다. 같은 계정의 초대를 함께 수락하면 가장 최근 게시물 본문에 한 번만 반응한다. 게시 시각을 비교할 수 없거나 본문이 없으면 첫 DM은 건너뛴다. 초대자와 일치하는 1대1 대화에서 최근 24시간 내 마지막 메시지를 상대가 보낸 것이 확인돼야 한다. 전송 결과가 불확실하면 재발송하지 않는다.
+   - 첫 DM의 발신 번호와 대화 상대가 일치하는 후속 메시지는 다음 예약 시간에 모아 처리한다. 질문은 한 번 답하고 새 발신 번호로 연결을 이어간다. 질문이 없으면 [Meta 메시지 반응](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api/)으로 마지막 메시지에 하트만 남긴다. 관리자가 먼저 답장한 건은 건너뛴다. 연결 정보는 수락 시도 기록과 함께 14일 후 정리된다.
+   - **일반 DM 자동 답장**은 공동게시물 후속 대화를 제외한 미답변 텍스트를 처리한다. 한쪽을 끄더라도 다른 쪽은 그대로다. 꺼진 쪽의 대화는 ‘지금 답장’에서 따로 처리할 수 있다.
 6. 로컬 반복 검사는 `deno test --config supabase/functions/instagram-dm/deno.json --frozen supabase/functions/instagram-dm supabase/functions/_shared/instagram-dm-schedule_test.ts`와 격리 DB의 `scripts/check-instagram-automation.sql` 및 `scripts/check-instagram-alerts.sql`을 사용한다. SQL 시험은 테스트 회원을 만들고 끝에 되돌린다. 대상 참조값이 있으면 진행하지 않는다.
 
 ### 인스타그램 지금 답장 (2026-12-19 운영 배포)

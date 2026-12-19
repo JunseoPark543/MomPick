@@ -43,6 +43,7 @@ Deno.test("scheduler sends one reply for a claimed conversation and marks it sen
     if (url.includes("instagram_dm_scheduler_secret")) return Promise.resolve(json([{ secret: "scheduler-secret" }]));
     if (url.includes("instagram_dm_schedule_slots") && method === "POST") return Promise.resolve(new Response(null, { status: 204 }));
     if (url.includes("instagram_dm_schedule_slots")) return Promise.resolve(json([{ scheduled_at: cutoff }]));
+    if (url.includes("instagram_collab_control")) return Promise.resolve(json([{ enabled: false, enabled_at: null }]));
     if (url.includes("instagram_dm_control")) return Promise.resolve(json([{ enabled: true, enabled_at: new Date(Date.now() - 3600_000).toISOString() }]));
     if (url.includes("instagram_dm_settings")) return Promise.resolve(json([{ tone: "warm", guidance: "helpful", model: "gemini-3.5-flash-lite" }]));
     if (url.includes("rpc/claim_instagram_dm_batch")) return Promise.resolve(json(claims++ === 0 ? [{ message_id: "mid", sender_id: "sender", instagram_account_id: "account", received_at: received }] : []));
@@ -81,6 +82,7 @@ Deno.test("turning replies on after a batch waits until the next batch", async (
     if (url.includes("instagram_dm_scheduler_secret")) return Promise.resolve(json([{ secret: "scheduler-secret" }]));
     if (url.includes("instagram_dm_schedule_slots") && method === "POST") return Promise.resolve(new Response(null, { status: 204 }));
     if (url.includes("instagram_dm_schedule_slots")) return Promise.resolve(json([{ scheduled_at: new Date(Date.now() - 60_000).toISOString() }]));
+    if (url.includes("instagram_collab_control")) return Promise.resolve(json([{ enabled: false, enabled_at: null }]));
     if (url.includes("instagram_dm_control")) return Promise.resolve(json([{ enabled: true, enabled_at: new Date().toISOString() }]));
     if (url.includes("instagram_dm_settings")) return Promise.resolve(json([{ tone: "warm", guidance: "helpful", model: "gemini-3.5-flash-lite" }]));
     if (url.includes("rpc/claim_instagram_dm_batch")) { claimed = true; return Promise.resolve(json([])); }
@@ -101,6 +103,7 @@ Deno.test("a manually answered conversation is cancelled before Gemini or sendin
     if (url.includes("instagram_dm_scheduler_secret")) return Promise.resolve(json([{ secret: "scheduler-secret" }]));
     if (url.includes("instagram_dm_schedule_slots") && method === "POST") return Promise.resolve(new Response(null, { status: 204 }));
     if (url.includes("instagram_dm_schedule_slots")) return Promise.resolve(json([{ scheduled_at: cutoff }]));
+    if (url.includes("instagram_collab_control")) return Promise.resolve(json([{ enabled: false, enabled_at: null }]));
     if (url.includes("instagram_dm_control")) return Promise.resolve(json([{ enabled: true, enabled_at: new Date(Date.now() - 3600_000).toISOString() }]));
     if (url.includes("instagram_dm_settings")) return Promise.resolve(json([{ tone: "warm", guidance: "helpful", model: "gemini-3.5-flash-lite" }]));
     if (url.includes("rpc/claim_instagram_dm_batch")) return Promise.resolve(json(claims++ ? [] : [{ message_id: "mid", sender_id: "sender", instagram_account_id: "account", received_at: new Date(Date.now() - 600_000).toISOString() }]));
@@ -126,6 +129,7 @@ Deno.test("an in-flight reply is returned to the queue at midnight", async () =>
     if (url.includes("instagram_dm_scheduler_secret")) return Promise.resolve(json([{ secret: "scheduler-secret" }]));
     if (url.includes("instagram_dm_schedule_slots") && method === "POST") return Promise.resolve(new Response(null, { status: 204 }));
     if (url.includes("instagram_dm_schedule_slots")) return Promise.resolve(json([{ scheduled_at: cutoff }]));
+    if (url.includes("instagram_collab_control")) return Promise.resolve(json([{ enabled: false, enabled_at: null }]));
     if (url.includes("instagram_dm_control")) return Promise.resolve(json([{ enabled: true, enabled_at: new Date(fixedNow - 3600_000).toISOString() }]));
     if (url.includes("instagram_dm_settings")) return Promise.resolve(json([{ tone: "warm", guidance: "helpful", model: "gemini-3.5-flash-lite" }]));
     if (url.includes("rpc/claim_instagram_dm_batch")) return Promise.resolve(json(claims++ ? [] : [{ message_id: "mid", sender_id: "sender", instagram_account_id: "account", received_at: new Date(fixedNow - 600_000).toISOString() }]));

@@ -13,9 +13,9 @@ export default function InstagramDmPreview() {
       <PageTitle title="인스타그램" description="@mompik_2026" right={<Badge tone="brand">로컬 테스트</Badge>} />
       <ReplyNow />
       <InstagramAlerts />
+      <SchedulePreview />
       <CollaborationSettings />
       <DmSettings />
-      <SchedulePreview />
       <DmLiveTest />
       <GeminiPreview />
     </div>

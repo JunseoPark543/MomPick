@@ -30,7 +30,7 @@ const TABLE_LABELS: Record<string, string> = {
   grade_levels: "등급",
   coupon_templates: "쿠폰",
   badges: "배지",
-  instagram_collab_control: "공동게시물 자동 수락·첫 DM과 하트",
+  instagram_collab_control: "공동게시물 자동 수락과 답장",
   instagram_dm_control: "인스타그램 자동 답장",
   instagram_dm_settings: "인스타그램 답장 설정",
 };

@@ -4,7 +4,8 @@ import { generateCollabAction, generateCollabOpening } from "../_shared/instagra
 import type { Alert } from "./alerts.ts";
 
 const RealDate = Date;
-const now = RealDate.parse("2026-12-18T11:10:00+09:00");
+const initialTime = RealDate.parse("2026-12-18T11:10:00+09:00");
+let now = initialTime;
 const time = (ms: number) => new RealDate(now - ms).toISOString();
 globalThis.Date = new Proxy(RealDate, {
   construct(target, args) { return Reflect.construct(target, args.length ? args : [now]); },
@@ -32,11 +33,13 @@ type Options = {
   expired?: boolean; failedAccept?: boolean; manual?: boolean; failedDm?: boolean;
   after?: Message[]; previous?: string; stop?: boolean; question?: boolean; timeout?: boolean;
   malformed?: boolean; stopDuringOpening?: boolean; uncertainOpening?: boolean;
+  age?: number; justEnabled?: boolean; offAfterOpening?: boolean;
 };
 
 async function scenario(f: Options = {}) {
   const old = globalThis.fetch;
   let accepted = false, claimed = false, stage = "", attempts = 0, openingStatus = "", previous = "", decisions = 0;
+  let lastSlot = "", nextSlot = false, polls = 0;
   const errors: string[] = [], sent: Record<string, unknown>[] = [], prompts: string[] = [];
   let openingInstructions = "";
   const acceptedIds = new Set<string>(), skipped: string[] = [];
@@ -53,7 +56,13 @@ async function scenario(f: Options = {}) {
       if (String(init?.body).includes(caption) || String(init?.body).includes("test_user")) errors.push("stored post");
       if (path.endsWith("/instagram_dm_scheduler_secret")) return json([{ secret: "local" }]);
       if (path.endsWith("/instagram_collab_control")) {
-        return json([{ enabled: !(f.stopDuringOpening && prompts.length), followup_enabled: enabled && !(f.stop && stage === "processing") }]);
+        const on = enabled && !(f.stopDuringOpening && prompts.length) && !(f.stop && stage === "processing") && !(nextSlot && f.offAfterOpening);
+        if (body.last_slot_at) {
+          if (!on || lastSlot === body.last_slot_at) return json([]);
+          if (!url.searchParams.get("or")?.includes("last_slot_at.lt.")) errors.push("missing slot guard");
+          lastSlot = body.last_slot_at;
+        }
+        return json([{ enabled: on, enabled_at: f.justEnabled ? time(0) : time(7200000) }]);
       }
       if (path.endsWith("/rpc/claim_instagram_collab")) return json(acceptedIds.has(body.p_media_id) ? "duplicate" : "claimed");
       if (path.endsWith("/instagram_collab_attempts")) {
@@ -71,9 +80,9 @@ async function scenario(f: Options = {}) {
       }
       if (path.endsWith("/instagram_dm_settings")) return json([settings]);
       if (path.endsWith("/instagram_dm_control")) return json([{ enabled: !f.repliesOff, enabled_at: time(7200000) }]);
-      if (path.endsWith("/instagram_dm_schedule_slots")) return json([{ scheduled_at: time(60000) }]);
+      if (path.endsWith("/instagram_dm_schedule_slots")) return json([{ scheduled_at: time(f.age ?? 5000) }]);
       if (path.endsWith("/rpc/claim_instagram_dm_batch")) {
-        if (claimed) return json([]);
+        if (!nextSlot || claimed) return json([]);
         claimed = true; stage = "processing";
         return json([{ message_id: "follow", sender_id: "202", instagram_account_id: "101", received_at: time(120000) }]);
       }
@@ -81,6 +90,8 @@ async function scenario(f: Options = {}) {
     }
     if (url.hostname === "graph.facebook.com") {
       if (path.endsWith("/collaboration_invites")) {
+        if (method === "GET") polls++;
+        if (nextSlot && method === "GET") return json({ data: [] });
         if (method === "GET" && f.pair) {
           const newer = { media_id: "987", media_owner_username: "test_user", caption: f.noCaption ? " " : caption };
           const older = { media_id: "999", media_owner_username: "TEST_USER", caption: "이전 게시물" };
@@ -144,16 +155,40 @@ async function scenario(f: Options = {}) {
     errors.push(path); return json({}, 500);
   };
   try {
-    for (const job of (f.after ? ["collaboration", "collaboration", "dm", "dm"] : ["collaboration"])) {
-      const res = await handleInstagramWebhook(await schedulerRequest(job, "local"), {
+    for (const job of ["collaboration", "dm", "dm", ...(f.after ? ["followup"] : [])]) {
+      nextSlot = job === "followup";
+      if (nextSlot) now += 3600000;
+      const res = await handleInstagramWebhook(await schedulerRequest(nextSlot ? "dm" : job, "local"), {
         ...config, alerts: { add: (event) => notices.push(event), watchInvites: () => Promise.resolve(false) },
       });
       if (!res.ok) throw new Error("unexpected status " + res.status);
+      if (job === "collaboration" && (decisions || polls || sent.length)) throw new Error("15-minute tick sent or accepted");
+      if (!nextSlot && sent.length > 1) throw new Error("early follow-up");
     }
     if (errors.length) throw new Error(errors.join(","));
-    return { accepted, openingStatus, openingInstructions, decisions, stage, sent, prompts, previous, skipped, sentFor, timeReads, notices };
-  } finally { globalThis.fetch = old; }
+    return { accepted, openingStatus, openingInstructions, decisions, stage, sent, prompts, previous, skipped, sentFor, timeReads, notices, polls };
+  } finally { globalThis.fetch = old; now = initialTime; }
 }
+
+Deno.test("only the scheduled minute accepts invitations, once, after the switch was enabled", async () => {
+  for (const option of [{ disabled: true }, { justEnabled: true }, { age: 60000 }, { age: -1 }, { age: 5400000 }]) {
+    const run = await scenario(option);
+    if (run.polls || run.accepted || run.sent.length) throw new Error("accepted outside slot");
+  }
+  const run = await scenario({ repliesOff: true });
+  if (run.polls !== 1 || run.decisions !== 1 || run.sent.length !== 1) throw new Error("slot did not open exactly once");
+});
+
+Deno.test("collaboration automation works independently and never answers general DMs when off", async () => {
+  const after = [incoming("follow", "감사해요!")];
+  const heart = await scenario({ repliesOff: true, after });
+  const text = await scenario({ repliesOff: true, after: [incoming("follow", "다음에도 되나요?")], question: true });
+  if (heart.stage !== "reacted" || text.stage !== "sent" || text.previous !== "answer") throw new Error("missing follow-up");
+  for (const opt of [{ repliesOff: true, previous: "unrelated" }, { offAfterOpening: true }]) {
+    const run = await scenario({ after, ...opt });
+    if (run.sent.length !== 1 || run.stage !== "queued" || run.prompts.length !== 1) throw new Error("wrong switch");
+  }
+});
 
 Deno.test("only the caption informs the first DM and the recipient's thanks still gets a heart", async () => {
   const run = await scenario({ after: [incoming("follow", "네 감사합니다 🥰")] });
@@ -250,14 +285,14 @@ Deno.test("no fallback to an older post for uncertain timestamps, missing captio
     const run = await scenario({ pair });
     if (run.decisions !== 2 || run.prompts.length || run.sent.length) throw new Error("unexpected fallback");
   }
-  for (const opt of [{ noCaption: true }, { repliesOff: true }, { disabled: true }]) {
+  for (const opt of [{ noCaption: true }, { disabled: true }]) {
     const run = await scenario({ pair: "newestLast", ...opt });
     if (run.sent.length || run.prompts.length || (!opt.noCaption && run.timeReads)) throw new Error("unexpected generation");
   }
 });
 
 Deno.test("declined or unclear acceptance, missing context, expired conversations and OFF do not send", async () => {
-  for (const option of [{ disabled: true }, { failedAccept: true }, { repliesOff: true }, { noCaption: true },
+  for (const option of [{ disabled: true }, { failedAccept: true }, { noCaption: true },
     { expired: true }, { mismatched: true }, { manual: true }, { stopDuringOpening: true }]) {
     const run = await scenario(option);
     if (run.sent.length) throw new Error("unexpected opening");

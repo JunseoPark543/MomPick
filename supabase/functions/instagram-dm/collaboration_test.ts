@@ -1,4 +1,5 @@
-import { handleInstagramWebhook, type Config } from "./handler.ts";
+import { db, handleInstagramWebhook, type Config } from "./handler.ts";
+import { processCollaborationInvites } from "./collaboration.ts";
 import { schedulerRequest } from "./scheduler_fixture.ts";
 
 const config: Config = {
@@ -34,7 +35,7 @@ async function simulate(f: Fixture = {}) {
       const payload = JSON.parse(String(init?.body ?? "{}"));
       if (/caption|media_url|Bearer|username|sensitive/.test(String(init?.body))) problems.push("content stored");
       if (url.pathname.endsWith("/instagram_collab_control") && init?.method === "PATCH") {
-        if (payload.last_tick_at) return send([{ enabled: f.enabled ?? true, followup_enabled: !!f.owners, retry_after: f.retry ? "2099-01-01" : null }]);
+        if (payload.last_tick_at || payload.last_slot_at) return send([{ enabled: f.enabled ?? true, retry_after: f.retry ? "2099-01-01" : null }]);
         result = payload.last_result;
         return send([{}]);
       }
@@ -66,8 +67,15 @@ async function simulate(f: Fixture = {}) {
     return send({}, 500);
   };
   try {
-    const request = await schedulerRequest("collaboration", f.key ?? "local");
-    const response = await handleInstagramWebhook(request, config);
+    const response = await handleInstagramWebhook(await schedulerRequest("collaboration", f.key ?? "local"), config);
+    if (decisions.length || lists) throw new Error("heartbeat ran automatic actions");
+    if (response.ok) {
+      await processCollaborationInvites(
+        (path, method, body) => db(config, path, method, body),
+        "https://graph.facebook.com/v27.0/123/collaboration_invites", config.metaToken,
+        new Date().toISOString(), () => Promise.resolve(),
+      );
+    }
     if (problems.length) throw new Error(problems.join(", "));
     return { status: response.status, dbCalls, decisions, results, lists, result };
   } finally {

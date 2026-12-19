@@ -72,12 +72,8 @@ export async function acceptClaimedInvite(db: Db, endpoint: string, token: strin
   return result;
 }
 
-// Meta allows 300 list calls and 50 decisions per rolling 24 hours per account.
-// One poll per 15 min, up to 3 pages, and a database claim per decision.
-export async function processCollaborationInvites(
-  db: Db, endpoint: string, token: string, afterAccept?: (invites: Invite[]) => Promise<unknown>,
-  alerts?: AlertSink,
-): Promise<void> {
+// The 15-minute task can report incoming invitations but never accept one.
+export async function observeInvites(db: Db, endpoint: string, token: string, alerts?: AlertSink) {
   const now = new Date();
   const cutoff = encodeURIComponent(new Date(now.getTime() - 14 * 60_000).toISOString());
   const rows = await db(
@@ -85,10 +81,36 @@ export async function processCollaborationInvites(
     "PATCH", { last_tick_at: now.toISOString() },
   );
   const control = Array.isArray(rows) ? rows[0] : null;
-  if (!control) return;
-  const observe = await alerts?.watchInvites();
-  if ((control.enabled !== true && !observe) || Date.parse(control.retry_after) > now.getTime()) return;
+  if (!control || !alerts || !await alerts.watchInvites() || Date.parse(control.retry_after) > now.getTime()) return;
+  const pending = await pendingInvites(endpoint, token);
+  if (pending.result === "ok") {
+    for (const invite of pending.invites) alerts.add({ kind: "invite", source: invite.media_id });
+  } else {
+    alerts.add({ kind: "error", source: "observe:" + now.toISOString() });
+    if (pending.result === "limited" || pending.result === "permission") {
+      await db("instagram_collab_control?id=eq.true", "PATCH", { retry_after: new Date(Date.now() + 3600_000).toISOString() });
+    }
+  }
+}
 
+export async function processCollaborationInvites(
+  db: Db, endpoint: string, token: string, slot: string, afterAccept: (invites: Invite[]) => Promise<unknown>,
+  alerts?: AlertSink,
+): Promise<void> {
+  // Claim this scheduled minute once, even on concurrent or repeated ticks.
+  const at = encodeURIComponent(slot);
+  const rows = await db(
+    `instagram_collab_control?id=eq.true&enabled=eq.true&enabled_at=lte.${at}&or=(last_slot_at.is.null,last_slot_at.lt.${at})`,
+    "PATCH", { last_slot_at: slot },
+  );
+  const control = Array.isArray(rows) ? rows[0] : null;
+  if (!control || control.enabled !== true) return;
+  if (Date.parse(control.retry_after) > Date.now()) {
+    await db("instagram_collab_control?id=eq.true", "PATCH", { last_checked_at: new Date().toISOString(), last_accepted: 0, last_result: "limited" });
+    return;
+  }
+  const now = new Date();
+  const observe = await alerts?.watchInvites();
   let accepted = 0;
   let decisions = 0;
   async function poll(): Promise<Result> {
@@ -98,14 +120,12 @@ export async function processCollaborationInvites(
     for (const invite of pending.invites) {
       const id = invite.media_id;
       if (observe) alerts?.add({ kind: "invite", source: id });
-      if (control.enabled !== true) continue;
-      const owner = control.followup_enabled === true && invite.media_owner_username?.trim().toLowerCase();
+      const owner = invite.media_owner_username?.trim().toLowerCase();
       const key = owner ? "@" + owner : id;
       const group = groups.get(key) ?? [];
       group.push(invite);
       groups.set(key, group);
     }
-    if (control.enabled !== true) return "ok";
     for (const group of groups.values()) {
       // Leave the pair together for the next poll when only one decision remains.
       if (decisions > 0 && decisions + group.length > MAX_DECISIONS) return "more";
@@ -127,7 +147,7 @@ export async function processCollaborationInvites(
         confirmed.push(invite);
       }
       // A DM failure must never change an accepted post back into a pending operation.
-      if (confirmed.length && control.followup_enabled === true && afterAccept) {
+      if (confirmed.length) {
         try { await afterAccept(confirmed); }
         catch { console.error("Instagram collaboration DM status unavailable"); }
       }
@@ -140,6 +160,7 @@ export async function processCollaborationInvites(
   const delay = result === "limited" || result === "permission" ? 60 * 60_000 : 0;
   await db("instagram_collab_control?id=eq.true", "PATCH", {
     last_checked_at: new Date().toISOString(), last_result: result, last_accepted: accepted,
-    retry_after: delay ? new Date(Date.now() + delay).toISOString() : null,
+    // A concurrent notification poll or manual run may have encountered a limit.
+    ...(delay ? { retry_after: new Date(Date.now() + delay).toISOString() } : {}),
   });
 }

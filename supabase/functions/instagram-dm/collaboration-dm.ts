@@ -19,16 +19,6 @@ export function clipDm(text: string): string {
   return result.trim();
 }
 
-export async function followupEnabled(db: Db, requireAcceptance = false): Promise<boolean> {
-  const rows = await db("instagram_collab_control?id=eq.true&select=enabled,followup_enabled", "GET");
-  return Array.isArray(rows) && rows[0]?.followup_enabled === true && (!requireAcceptance || rows[0].enabled === true);
-}
-
-async function ready(db: Db) {
-  const rows = await db("instagram_dm_control?id=eq.true&select=enabled", "GET");
-  return Array.isArray(rows) && rows[0]?.enabled === true && await followupEnabled(db, true);
-}
-
 // Graph returns a username on an invitation, not a messaging recipient ID.
 // Match an exact two-person thread, then confirm that the latest sender is still the same person.
 async function latestIncoming(get: MetaGet, threadId: string, senderId: string, username: string) {
@@ -111,10 +101,9 @@ async function newestPost(invites: Invite[], get: MetaGet, account: string): Pro
 export async function replyToCollaborator(
   invites: Invite[], db: Db, get: MetaGet, account: string, geminiKey: string,
   send: (sender: string, text: string) => Promise<string>,
-  usedEmojis: Set<string>, alerts?: AlertSink, mode: "automatic" | "manual" = "automatic",
+  usedEmojis: Set<string>, alerts: AlertSink | undefined, allowed: () => Promise<boolean>,
 ): Promise<"sent" | "skipped" | "failed" | "unknown"> {
   if (!invites.length) return "skipped";
-  const allowed = () => mode === "manual" || ready(db);
   let invite = invites[0];
   if (invites.length > 1) {
     const latest = await allowed() ? await newestPost(invites, get, account).catch(() => null) : null;

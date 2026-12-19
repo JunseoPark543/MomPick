@@ -494,32 +494,38 @@ export type Database = {
       instagram_collab_control: {
         Row: {
           enabled: boolean
+          enabled_at: string | null
           followup_enabled: boolean
           id: boolean
           last_accepted: number
           last_checked_at: string | null
           last_result: string | null
+          last_slot_at: string | null
           last_tick_at: string | null
           retry_after: string | null
         }
         ComputedFields: never
         Insert: {
           enabled?: boolean
+          enabled_at?: string | null
           followup_enabled?: boolean
           id?: boolean
           last_accepted?: number
           last_checked_at?: string | null
           last_result?: string | null
+          last_slot_at?: string | null
           last_tick_at?: string | null
           retry_after?: string | null
         }
         Update: {
           enabled?: boolean
+          enabled_at?: string | null
           followup_enabled?: boolean
           id?: boolean
           last_accepted?: number
           last_checked_at?: string | null
           last_result?: string | null
+          last_slot_at?: string | null
           last_tick_at?: string | null
           retry_after?: string | null
         }

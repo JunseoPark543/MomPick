@@ -1,5 +1,5 @@
 import { createAlerts, type Alert } from "./alerts.ts";
-import { processCollaborationInvites } from "./collaboration.ts";
+import { observeInvites } from "./collaboration.ts";
 
 const keys = { token: "12345:" + "x".repeat(35), chat: "1234", publicKey: "", privateKey: "" };
 const sent: Alert = { kind: "sent", source: "message-id", username: "private_user", outgoing: "보낸 내용" };
@@ -118,10 +118,10 @@ Deno.test("invite notifications alone only read Meta, with zero accept or DM att
     return Promise.resolve(Response.json({ data: [{ media_id: "42", caption: "private" }] }));
   };
   try {
-    await processCollaborationInvites((path, method) => {
+    await observeInvites((path, method) => {
       if (!path.startsWith("instagram_collab_control?") || method !== "PATCH") throw Error("unexpected claim");
-      return Promise.resolve([{ enabled: false, followup_enabled: true }]);
-    }, "https://example.invalid/invites", "fake", () => { throw Error("unexpected DM"); },
+      return Promise.resolve([{ enabled: true, followup_enabled: true }]);
+    }, "https://example.invalid/invites", "fake",
       { watchInvites: () => Promise.resolve(true), add: (e) => events.push(e) });
     if (calls.join() !== "GET" || JSON.stringify(events) !== JSON.stringify([{ kind: "invite", source: "42" }])) throw Error("unexpected write");
   } finally { globalThis.fetch = original; }

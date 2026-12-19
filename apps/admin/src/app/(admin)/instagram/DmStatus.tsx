@@ -57,13 +57,13 @@ export default function DmStatus() {
     <PageTitle title="인스타그램" description="@mompik_2026 · 공동게시물과 DM을 각각 관리해요." />
     <ReplyNow onComplete={load} />
     <InstagramAlerts />
-    <CollaborationSettings />
-    <DmSettings scheduleReady={slots.length === 5 && !error} />
     <Card className="space-y-2">
-      <h2 className="text-lg font-bold">오늘의 자동 답장 시간</h2>
-      <p className="text-sm text-muted">한국 시간 오전 8시부터 밤 11시 59분 사이에 다섯 번 확인해요. 같은 대화의 메시지는 모아서 답장하고, 직접 답장한 대화는 건너뛰어요.</p>
+      <h2 className="text-lg font-bold">오늘의 예약 시간</h2>
+      <p className="text-sm text-muted">공동게시물과 일반 DM은 같은 시간표를 써요. 한국 시간 오전 8시부터 밤 11시 59분 사이에 다섯 번, 켜 둔 기능만 실행해요.</p>
       <p className="text-sm">{slots.length ? slots.map((slot) => new Date(slot.scheduled_at).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" })).join(" · ") : error ? "예약 시간 확인 필요" : "오늘의 답장 시간을 준비하고 있어요."}</p>
     </Card>
+    <CollaborationSettings scheduleReady={slots.length === 5 && !error} />
+    <DmSettings scheduleReady={slots.length === 5 && !error} />
     <Card className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">답장 처리 상태</h2>
