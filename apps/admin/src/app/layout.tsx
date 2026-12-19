@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   // Next.js 16의 capable은 mobile-web-app-capable을 생성한다. 이전 iOS용 이름도 제공한다.
   other: { "apple-mobile-web-app-capable": "yes" },
   icons: {
-    apple: { url: "/apple-touch-icon.png?v=original-color", sizes: "180x180", type: "image/png" },
+    apple: { url: "/apple-touch-icon.png?v=admin-navy", sizes: "180x180", type: "image/png" },
   },
   // 관리자 화면은 검색 엔진에 노출하지 않는다
   robots: { index: false, follow: false },

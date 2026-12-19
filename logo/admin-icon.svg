@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>맘픽 관리자</title>
+  <defs>
+    <linearGradient id="navy" x2="0" y2="1">
+      <stop stop-color="#293453"/>
+      <stop offset="1" stop-color="#131B31"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#navy)"/>
+
+  <!-- 맘픽 -->
+  <g transform="translate(-3 -56) scale(.9765625)" fill="#FF6F79">
+    <g transform="translate(110 180) skewX(-13)" fill="#FFF" fill-rule="evenodd">
+      <path d="M18 0H80Q98 0 98 18V60Q98 79 80 79H18Q0 79 0 60V18Q0 0 18 0Z
+               M38 23H60Q65 23 65 28V50Q65 55 60 55H38Q33 55 33 50V28Q33 23 38 23Z"/>
+      <rect x="110" y="-2" width="32" height="81" rx="8"/>
+      <rect x="130" y="26" width="28" height="24" rx="6"/>
+      <path d="M24 88H130Q148 88 148 106V137Q148 155 130 155H24Q6 155 6 137V106Q6 88 24 88Z
+               M42 109H92Q96 109 96 113V128Q96 132 92 132H42Q38 132 38 128V113Q38 109 42 109Z"/>
+      <rect x="167" width="97" height="24" rx="7"/>
+      <rect x="167" y="55" width="97" height="24" rx="7"/>
+      <rect x="180" y="20" width="27" height="40"/>
+      <rect x="224" y="20" width="27" height="40"/>
+      <rect x="274" y="-2" width="33" height="81" rx="8"/>
+    </g>
+    <path d="M257 284Q316 266 385 270Q407 271 401 291L391 321Q386 336 372 336H365Q351 336 356 322L365 295Q324 295 263 312C242 319 239 290 257 284Z"/>
+    <path d="M418 160L426 143M434 176L451 165M438 194H454" stroke="#FF6F79" stroke-width="15" stroke-linecap="round"/>
+  </g>
+
+  <!-- 관리자 -->
+  <rect x="108" y="306" width="296" height="118" rx="59" fill="#FF818A"/>
+  <g transform="translate(146 330)" fill="#141C32">
+    <path d="M1 2H40V12L38 26H26L28 12H1ZM0 31H11V18H23V31L44 30V40L0 42ZM48 0H60V18H70V29H60V53H48ZM8 47H20V60H62V71H8Z"/>
+    <path transform="translate(80)" d="M0 4H41V37H13V49L44 47V58L0 60V26H29V15H0ZM49 0H62V72H49Z"/>
+    <path transform="translate(151)" d="M0 5H43V16H28V21Q28 40 46 49L39 59Q27 53 22 41Q17 54 5 61L-2 51Q15 41 15 21V16H0ZM48 0H60V25H70V36H60V72H48Z"/>
+  </g>
+</svg>
