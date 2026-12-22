@@ -1712,6 +1712,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      manage_partner_guide: {
+        Args: { p_name: string; p_district: string; p_notice: string; p_offer: string; p_id?: string; p_active?: boolean }
+        Returns: string
+      }
+      open_partner_guide: {
+        Args: { p_id: string }
+        Returns: { name: string; district: string; notice: string; offer: string; used_at: string | null }[]
+      }
+      record_member_week: { Args: { p_partner?: string }; Returns: undefined }
+      use_partner_offer: { Args: { p_id: string }; Returns: string }
+      partner_dashboard: { Args: never; Returns: Json }
       trade_report_context: {
         Args: { p_report_id: string }
         Returns: { nickname: string | null; reporter_count: number; held_until: string | null; excerpts: Json }[]

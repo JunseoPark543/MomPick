@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -7,12 +7,14 @@ import AppTextInput from '@/components/AppTextInput';
 import CheckRow from '@/components/CheckRow';
 import FormScreen from '@/components/FormScreen';
 import { colors, fontSize } from '@/constants/theme';
+import { recordMemberActivity, rememberGuide } from '@/lib/partner';
 import { authErrorMessage } from '@/lib/authErrors';
 import { supabase } from '@/lib/supabase';
 
 const MIN_PASSWORD_LENGTH = 8;
 
 export default function SignupScreen() {
+  const { partner } = useLocalSearchParams<{partner?: string}>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
@@ -55,6 +57,10 @@ export default function SignupScreen() {
     if (error) {
       setErrorMessage(authErrorMessage(error));
       return;
+    }
+    if (partner && data.user?.id && data.user.identities?.length) {
+      rememberGuide(data.user.id, partner);
+      if (data.session) void recordMemberActivity(data.user.id);
     }
     // 이메일 확인이 켜져 있으면 바로 로그인되지 않는다
     if (!data.session) {

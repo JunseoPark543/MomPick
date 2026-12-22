@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { preventWebOverscroll } from '@/lib/preventWebOverscroll';
 import { ProfileProvider, useProfile } from '@/lib/profile';
 import { clearUsedListingDraft } from '@/lib/usedListingDraft';
+import { recordMemberActivity } from '@/lib/partner';
 import { recordBuyerWebVisit } from '@/lib/webActivity';
 
 // 로그인 상태를 확인할 때까지 시작 화면(스플래시)을 유지한다
@@ -36,6 +37,17 @@ export default function RootLayout() {
 function RootNavigator() {
   const { session, isLoading: authLoading } = useAuth();
   const { isOnboarded, isLoading: profileLoading } = useProfile();
+  const memberId = session?.user.id;
+
+  useEffect(() => {
+    if (!memberId || typeof document === 'undefined') return;
+    const record = () => {
+      if (!document.hidden) void recordMemberActivity(memberId);
+    };
+    record();
+    document.addEventListener('visibilitychange', record);
+    return () => document.removeEventListener('visibilitychange', record);
+  }, [memberId]);
   useEffect(() => () => clearUsedListingDraft(), [session?.user.id]);
 
   useEffect(() => {
@@ -90,6 +102,7 @@ function RootNavigator() {
       <Stack screenOptions={{ headerShown: false }}>
         {/* 누구나: 상태에 맞는 화면으로 보내주는 안내 화면 */}
         <Stack.Screen name="index" />
+        <Stack.Screen name="welcome" options={{ ...detailHeader, title: '지역 제휴 안내' }} />
         {/* 누구나: 약관·개인정보처리방침 (가입 화면에서도 열 수 있게) */}
         <Stack.Screen name="legal/[doc]" options={{ ...detailHeader, title: '' }} />
 

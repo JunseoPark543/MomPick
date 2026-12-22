@@ -6,8 +6,8 @@ import { SELLER_SIGNUP_URL } from "@/lib/links";
 import { photo } from "@/lib/photos";
 
 export const metadata: Metadata = {
-  title: "맘픽 입점 안내 — 0~24개월 부모가 모이는 곳에서 판매하세요",
-  description: "이유식·육아용품 브랜드와 업체를 위한 맘픽 입점 안내. 입점 신청부터 상품 등록, 주문·배송 관리까지.",
+  title: "맘픽 지역 제휴와 판매자 입점 안내",
+  description: "병원과 산후조리원의 퇴소 후 이용 안내, 지역 제휴 문의와 육아용품 판매자 입점을 소개합니다.",
 };
 
 const WHY = [
@@ -44,12 +44,30 @@ export default function PartnersPage() {
   return (
     <div className="mx-auto max-w-[1100px] px-6">
       <PartnerVisitTracker />
-      <section className="pb-16 pt-20 md:pb-24 md:pt-28">
-        <h1 className="text-[40px] font-bold leading-[1.25] tracking-[-0.03em] md:text-[64px]">
+      <section id="local" className="mt-10 rounded-[28px] bg-soft px-6 py-10 md:p-14">
+        <p className="font-bold text-brand">산부인과 · 산후조리원 · 지역 기관 제휴</p>
+        <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight md:text-5xl">집에 돌아간 뒤에도<br />동네와 이어지도록</h1>
+        <p className="mt-5 max-w-2xl text-lg leading-8 text-sub">퇴소 선물이나 안내문에 전용 QR을 붙여 보세요. 예비 부모는 출생 연월 없이 동네에 먼저 참여하고, 출산 후에는 같은 달에 태어난 동기들을 만날 수 있어요.</p>
+        <dl className="mt-8 grid gap-4 md:grid-cols-3">
+          {[
+            ["어디에 보이나요?", "QR을 열면 기관명, 지역, 합의한 안내와 선택한 현장 혜택이 보여요. 광고는 후기와 구분해요."],
+            ["비용은 얼마인가요?", "시범 지역과 기간, 혜택 범위에 따라 사전에 협의해요. 정해진 금액이나 자동 결제는 없어요."],
+            ["무엇을 받나요?", "안내 열람 수, 가입 수와 쿠폰 사용 건수를 모아 전해 드려요. 회원 명단과 개별 대화는 공유하지 않아요."],
+          ].map(([title,body])=><div key={title} className="rounded-2xl bg-white p-5">
+            <dt className="font-bold">{title}</dt><dd className="mt-2 leading-7 text-sub">{body}</dd>
+          </div>)}
+        </dl>
+        <div className="mt-8 flex flex-wrap items-center gap-5">
+          <a className="rounded-2xl bg-brand px-5 py-4 font-bold text-white" href="mailto:mompik2026@gmail.com?subject=맘픽%20지역%20제휴%20문의">지역 제휴 문의하기 ↗</a>
+          <a href="#shop" className="font-semibold underline underline-offset-4">판매자 입점 안내 보기</a>
+        </div>
+      </section>
+      <section id="shop" className="pb-16 pt-20 md:pb-24 md:pt-28">
+        <h2 className="text-[40px] font-bold leading-[1.25] tracking-[-0.03em] md:text-[64px]">
           아이를 키우는 부모가
           <br />
           모이는 곳에서 판매하세요
-        </h1>
+        </h2>
         <p className="mt-6 max-w-[560px] text-[18px] leading-[1.75] text-sub md:text-[20px]">
           이유식, 기저귀, 물티슈, 목욕·수유용품, 장난감까지. 마켓 오픈을 준비하고 있어요. 지금 판매자 센터에서 입점을 신청할 수 있어요.
         </p>

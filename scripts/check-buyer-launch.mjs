@@ -35,6 +35,8 @@ async function checkLaunch(browser) {
       }
     } else if (url.hostname.endsWith('.supabase.co')) {
       switch (request.method() + ' ' + pathname) {
+        case 'POST /rest/v1/rpc/record_member_week':
+          return route.fulfill({ status: 204 });
         case 'POST /auth/v1/token':
           return route.fulfill({ json: {
             user: { id, aud: 'authenticated', role: 'authenticated', user_metadata: {}, app_metadata: {} },

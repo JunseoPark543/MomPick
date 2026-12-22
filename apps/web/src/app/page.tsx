@@ -12,6 +12,7 @@ const TRUST = [
 export default function HomePage() {
   return (
     <div className="mx-auto max-w-[1100px] px-6">
+      <a className="mt-6 inline-block text-sm font-semibold text-brand" href="/partners#local">병원·산후조리원과 함께하는 지역 제휴 안내 ↗</a>
       <section className="pb-16 pt-20 md:pb-24 md:pt-28">
         <h1 className="text-[40px] font-bold leading-[1.25] tracking-[-0.03em] md:text-[64px]">
           우리 동네 엄마들과

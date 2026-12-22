@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabase";
 const MENU = [
   { href: "/", label: "대시보드" },
   { href: "/reports", label: "신고" },
+  { href: "/partners", label: "지역 제휴와 QR" },
   { href: "/posts", label: "게시글" },
   { href: "/sellers", label: "입점업체" },
   ...(isSterilizationEnabled ? [{ href: "/sterilization", label: "살균 신청" }] : []),
