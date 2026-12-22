@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
   ActivityIndicator, FlatList, Image, Pressable, RefreshControl, ScrollView,
@@ -38,7 +38,8 @@ export default function CommunityScreen() {
   const requireLogin = useRequireLogin();
   const list = useRef<FlatList<Post>>(null);
   const sigungu = profile?.neighborhood?.sigungu ?? null;
-  const [selectedTab, setSelectedTab] = useState<CommunityTab>(session ? 'local' : 'all');
+  const { board } = useLocalSearchParams<{ board?: string }>();
+  const selectedTab = boards.find(b => b.value === board)?.value ?? (session ? 'local' : 'all');
   const [category, setCategory] = useState<Category | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [draft, setDraft] = useState('');
@@ -58,7 +59,7 @@ export default function CommunityScreen() {
 
   function selectBoard(next: CommunityTab) {
     const open = () => {
-      setSelectedTab(next);
+      router.setParams({ board: next });
       setCategory(null);
       setSearch('');
       setDraft('');

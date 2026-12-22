@@ -59,7 +59,8 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
   const [model, setModel] = useState(initialDraft?.model ?? '');
   const [ownedItemId] = useState(initialDraft?.ownedItemId);
   const [category, setCategory] = useState<UsedCategory>(initialDraft?.category ?? 'stroller');
-  const [isFree, setIsFree] = useState(false);
+  const { relay } = useLocalSearchParams<{ relay?: string }>();
+  const [isFree, setIsFree] = useState(!initialDraft && relay === '1');
   const [price, setPrice] = useState('');
   const [condition, setCondition] = useState<UsedCondition | ''>(initialDraft ? '' : 'good');
   const [size, setSize] = useState('');
@@ -163,6 +164,7 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
   }
   return (
     <FormScreen>
+      {relay === '1' && isFree && <Text style={styles.hint}>졸업 용품을 다음 가족에게 무료로 나눠요. 사용 기간과 낡은 부분을 자세히 알려 주세요.</Text>}
       {ownedItemId && <Text style={styles.hint}>선택한 사진과 아래 내용이 판매글에 공개돼요. 구매일·구매 금액·사용 여부는 내 보관함에만 남아요.</Text>}
       {missingDraft && <Text style={styles.hint}>초안을 불러올 수 없어요. 아래에서 판매글을 직접 작성해 주세요.</Text>}
       <Text style={styles.hint}>물건만 보이는 사진을 골라 주세요. 얼굴, 택배 송장, 주소와 연락처가 보이면 사진을 바꿔 주세요.</Text>

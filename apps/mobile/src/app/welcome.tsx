@@ -16,21 +16,21 @@ type Guide = { name: string; notice: string; offer: string; district: string; us
 export default function Welcome() {
   const { partner } = useLocalSearchParams<{ partner?: string }>();
   const { session } = useAuth();
+  return <PartnerGuide key={String(partner) + '/' + (session?.user.id ?? '')} partner={partner} />;
+}
+
+function PartnerGuide({ partner }: { partner?: string }) {
+  const { session } = useAuth();
   const member = session?.user.id;
   const { isOnboarded, hasChild } = useProfile();
-  const [data, setData] = useState<Guide | null>();
+  const [data, setData] = useState<Guide | null | undefined>(validGuide(partner) ? undefined : null);
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
-    if (!validGuide(partner)) {
-      setData(null);
-      return;
-    }
-    setData(undefined);
-    setError('');
+    if (!validGuide(partner)) return;
     supabase.rpc('open_partner_guide', { p_id: partner }).maybeSingle().then(result => {
       if (!active) return;
       if (result.error) setError('안내를 불러오지 못했어요. 연결을 확인해 주세요.');
@@ -68,8 +68,9 @@ export default function Welcome() {
           <AppButton title="맘픽 시작하기" onPress={() => router.push({ pathname: '/signup', params: { partner } })} />
           <AppButton title="이미 회원이에요" variant="text" onPress={() => router.push('/login')} />
         </> : !isOnboarded ? <AppButton title="내 동네 설정하기" onPress={() => router.replace('/onboarding')} /> : <>
-          <AppButton title="동네에 질문하기" onPress={() => router.push('/post/write')} />
-          {!hasChild && <AppButton title="출생 연월 등록하기" variant="text" onPress={() => router.push({pathname:'/profile/[field]', params:{field:'child'}})} />}
+          <AppButton title="동네에 질문하기" onPress={() => router.push({ pathname: '/post/write', params: { board: 'local', prompt: 'first' } })} />
+          {hasChild ? <AppButton title="동기 모임 보기" variant="text" onPress={() => router.push({ pathname: '/community', params: { board: 'cohort' } })} />
+            : <AppButton title="출생 연월 등록하기" variant="text" onPress={() => router.push({ pathname: '/profile/[field]', params: { field: 'child', next: 'cohort' } })} />}
         </>}
         {data.offer ? <View style={styles.coupon}>
           <Text style={styles.kicker}>제휴 광고 · 현장 쿠폰</Text>
@@ -81,7 +82,7 @@ export default function Welcome() {
         </View> : null}
       </> : error ? <>
         <Text accessibilityRole="alert">{error}</Text>
-        <AppButton title="다시 불러오기" onPress={() => setRetry(n => n + 1)} />
+        <AppButton title="다시 불러오기" onPress={() => { setError(''); setData(undefined); setRetry(n => n + 1); }} />
       </> : <Text style={styles.body}>안내가 종료되었거나 주소가 올바르지 않아요.</Text>}
       <AppButton title="맘픽 둘러보기" variant="text" onPress={() => router.replace(session && !isOnboarded ? '/onboarding' : '/home')} />
     </FormScreen>

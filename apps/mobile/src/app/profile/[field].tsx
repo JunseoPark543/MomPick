@@ -15,8 +15,10 @@ const TITLES = {
 
 // 시작하기 화면을 그대로 써서 항목 하나를 고친다
 export default function ProfileFieldScreen() {
-  const { field } = useLocalSearchParams<{ field: keyof typeof TITLES }>();
-  const done = () => router.back();
+  const { field, next } = useLocalSearchParams<{ field: keyof typeof TITLES; next?: string }>();
+  const done = () => field === 'child' && next === 'cohort'
+    ? router.replace({ pathname: '/community', params: { board: 'cohort' } })
+    : router.back();
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>

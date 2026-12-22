@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 const root = path.resolve(process.argv[2] ?? 'apps/mobile/dist');
 assert.ok(existsSync(path.join(root, 'my.html')), '먼저 구매자 웹을 내보내 주세요.');
 const origin = 'https://buyer.invalid';
@@ -20,6 +20,19 @@ async function checkLaunch(browser) {
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
   });
   const problems = [];
+  const guide = '20000000-0000-4000-8000-000000000001';
+  const welcome = '/welcome?partner=' + guide;
+  let child = true;
+  let district = profile.neighborhood_code;
+  let redeemed = 0;
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', { value: {
+      getCurrentPosition(ok, denied) {
+        if (window.allowLocation) ok({ coords: { longitude: 126.978, latitude: 37.5663, accuracy: 20 } });
+        else denied(new Error('denied'));
+      },
+    } });
+  });
   // 이 검사는 외부 요청을 전송하지 않는다. 예상하지 않은 요청도 통과시키지 않는다.
   await context.routeWebSocket('**/*', () => problems.push('예상하지 않은 실시간 연결'));
   await context.route('**/*', async (route) => {
@@ -27,14 +40,26 @@ async function checkLaunch(browser) {
     const url = new URL(request.url());
     const pathname = decodeURIComponent(url.pathname);
     if (url.origin === origin && request.method() === 'GET') {
-      const screen = /^\/legal\/(terms|privacy)$/.test(pathname) ? '/legal/[doc]' : pathname;
+      const screen = /^\/legal\/(terms|privacy)$/.test(pathname) ? '/legal/[doc]' :
+        pathname.startsWith('/profile/') ? '/profile/[field]' : pathname;
       const file = path.resolve(root, '.' + (screen === '/' ? '/index' : screen));
       if (file.startsWith(root + path.sep)) {
         const target = existsSync(file + '.html') ? file + '.html' : file;
         if (existsSync(target)) return route.fulfill({ path: target });
       }
     } else if (url.hostname.endsWith('.supabase.co')) {
+      assert.doesNotMatch(request.url() + (request.postData() ?? ''), /126\.978|37\.5663/);
       switch (request.method() + ' ' + pathname) {
+        case 'POST /rest/v1/rpc/open_partner_guide':
+          return route.fulfill({ json: [{ name:'시험 기관', notice:'환영합니다', district:'강서구', offer:'연습용 쿠폰', used_at:null }] });
+        case 'POST /rest/v1/rpc/use_partner_offer':
+          redeemed++;
+          return route.fulfill({ json: '2026-12-22T02:00:00Z' });
+        case 'GET /rest/v1/neighborhoods':
+          return route.fulfill({ json: [{ code: '1114055000', sigungu: '중구', dong: '명동' }] });
+        case 'PATCH /rest/v1/profiles':
+          district = request.postDataJSON().neighborhood_code;
+          return route.fulfill({ status: 204 });
         case 'POST /rest/v1/rpc/record_member_week':
           return route.fulfill({ status: 204 });
         case 'POST /auth/v1/token':
@@ -43,9 +68,10 @@ async function checkLaunch(browser) {
             access_token: 'local-test', refresh_token: 'local-test', token_type: 'bearer', expires_in: 3600,
           } });
         case 'GET /rest/v1/profiles':
-          return route.fulfill({ json: profile });
+          return route.fulfill({ json: { ...profile, neighborhood_code: district,
+            neighborhood: !district ? null : district === profile.neighborhood_code ? profile.neighborhood : { sigungu:'중구', dong:'명동' } } });
         case 'GET /rest/v1/children':
-          return route.fulfill({ json: [{ birth_month: '2026-06-01' }] });
+          return route.fulfill({ json: child ? [{ birth_month: '2026-06-01' }] : [] });
         case 'GET /rest/v1/user_coupons': {
           const expires_at = new Date(Date.now() + 86400000).toISOString();
           const coupon = (id, name, kind, grant_level) => ({
@@ -82,6 +108,11 @@ async function checkLaunch(browser) {
     await see(title);
     await checkHidden();
   }
+  await open(welcome);
+  await see('시험 기관');
+  await page.getByText('맘픽 시작하기', { exact: true }).click();
+  await page.waitForURL('**/signup?partner=' + guide);
+  await see('가입하기');
   await open('/grades');
   await page.waitForURL('**/home');
   await see('동네 인기 글');
@@ -127,13 +158,49 @@ async function checkLaunch(browser) {
     await page.waitForURL('**/market');
     await see('마켓 준비 중이에요');
   }
+  const press = (text) => page.getByText(text, { exact: true }).first().click();
+  await open(welcome);
+  await see('동기 모임 보기');
+  page.once('dialog', dialog => dialog.dismiss());
+  await press('직원과 함께 쿠폰 사용');
+  assert.equal(redeemed, 0);
+  page.once('dialog', dialog => dialog.accept());
+  await press('직원과 함께 쿠폰 사용');
+  await see(/사용 완료 ·/);
+  assert.equal(redeemed, 1);
+  await press('동기 모임 보기');
+  await see('2026년 6월생 동기 모임');
+  await open('/home');
+  await press('졸업 용품 나눔');
+  await see(/졸업 용품을 다음 가족/);
+  await see('나눔할게요 (무료)');
+  child = false;
+  district = null;
+  await open('/onboarding');
+  await press('출산 전이거나 나중에 입력할게요');
+  await press('현재 위치로 동네 찾기');
+  await see(/위치를 확인하기 어려워요/);
+  await page.evaluate(() => { window.allowLocation = true; });
+  await press('현재 위치로 동네 찾기');
+  await see(/현재 위치로 찾은 동네예요/);
+  await press('명동에서 시작하기');
+  await page.waitForURL('**/home');
+  await see('중구 이웃에게 물어보세요');
+  assert.equal(district, '1114055000');
+  assert.doesNotMatch(await page.locator('body').innerText(), /개월 동기/);
+  await press('이 질문으로 글쓰기');
+  await page.locator('input[value*="산책하기 좋은 길"]').waitFor();
+  await open('/community?board=cohort');
+  await see('아이 출생 연월 등록하기');
+  await press('우리 동네에서 이야기하기');
+  await see('아직 글이 없어요. 첫 이야기를 들려주세요.');
   assert.deepEqual(problems, [], '브라우저 오류 또는 예상하지 않은 요청이 있습니다.');
 }
 
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = process.env.BUYER_WEBKIT === '1' ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
 try {
   await checkLaunch(browser);
-  console.log('동네·중고 공개, 마이·쿠폰함, 등급·살균 숨김, 약관·개인정보 안내, 마켓 준비 중 및 직접 주소 이동 확인 완료');
+  console.log('제휴 QR·쿠폰 사용, 출생 연월 건너뛰기, 위치 거절·허용, 첫 질문·동기·나눔, 마이·쿠폰함, 등급·살균 숨김, 약관·개인정보 안내, 마켓 준비 중 및 직접 주소 이동 확인 완료');
 } finally {
   await browser.close();
 }

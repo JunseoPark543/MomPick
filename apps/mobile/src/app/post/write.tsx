@@ -9,6 +9,7 @@ import SegmentedTabs from '@/components/SegmentedTabs';
 import { colors, fontSize } from '@/constants/theme';
 import { fromBirthMonthDate } from '@/lib/childAge';
 import { BOARD_LABELS, CATEGORIES, CATEGORY_LABELS, type Board, type Category } from '@/lib/posts';
+import { firstQuestion } from '@/lib/firstQuestion';
 import { useProfile } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 
@@ -17,13 +18,13 @@ const MAX_BODY = 3000;
 
 // 새 글 쓰기, 또는 ?id= 가 있으면 내 글 고치기
 export default function WritePostScreen() {
-  const params = useLocalSearchParams<{ id?: string; board?: Board }>();
+  const params = useLocalSearchParams<{ id?: string; board?: Board; prompt?: string }>();
   const editingId = params.id ?? null;
   const { profile, childBirthMonth } = useProfile();
 
   const [board, setBoard] = useState<Board>(params.board === 'cohort' && childBirthMonth ? 'cohort' : 'local');
   const [category, setCategory] = useState<Category>('question');
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(() => !editingId && params.prompt === 'first' ? firstQuestion(board === 'cohort' ? childBirthMonth : null) : '');
   const [body, setBody] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [saving, setSaving] = useState(false);
