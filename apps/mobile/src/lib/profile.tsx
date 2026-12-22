@@ -88,7 +88,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
 
   const hasChild = childBirthMonth !== null;
   const isLoading = userId !== null && loadedUserId !== userId;
-  const isOnboarded = !!profile?.nickname && !!profile.neighborhood_code && hasChild;
+  const isOnboarded = !!profile?.nickname && !!profile.neighborhood_code;
 
   return (
     <ProfileContext.Provider

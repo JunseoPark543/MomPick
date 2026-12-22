@@ -12,6 +12,6 @@ export function supabase() {
   if (!url || !key) {
     throw new Error("apps/admin/.env.local 에 NEXT_PUBLIC_SUPABASE_URL 과 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY 를 넣어주세요.");
   }
-  if (!client) client = createBrowserClient<Database>(url, key);
+  if (!client) client = createBrowserClient<Database>(url, key, { cookieOptions: { sameSite: "lax", secure: window.location.protocol === "https:" } });
   return client;
 }

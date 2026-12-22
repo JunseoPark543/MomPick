@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import AdminSecondFactor from "@/components/AdminSecondFactor";
 import { Button } from "@/components/ui";
 import { unregisterPush } from "@/lib/instagram-push";
 import { supabase } from "@/lib/supabase";
@@ -22,7 +23,7 @@ const MENU = [
   { href: "/logs", label: "작업 기록" },
 ] as const;
 
-type GateState = "checking" | "not-admin" | "ok";
+type GateState = "checking" | "mfa" | "error" | "not-admin" | "ok";
 
 // 관리자 화면의 문지기 + 왼쪽 메뉴. 로그인 안 했으면 로그인 화면으로, 관리자가 아니면 안내만 보여준다.
 export default function AdminShell({ children }: { children: ReactNode }) {
@@ -41,14 +42,20 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         router.replace("/login");
         return;
       }
-      const { data: isAdmin } = await sb.rpc("is_admin");
+      const { data: isAdmin, error } = await sb.rpc("is_admin");
       if (cancelled) return;
       setEmail(data.session.user.email ?? "");
-      setState(isAdmin ? "ok" : "not-admin");
+      if (error) return setState("error");
+      const assurance = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (cancelled) return;
+      if (assurance.error) return setState("error");
+      if (isAdmin && assurance.data.currentLevel === "aal2") return setState("ok");
+      const membership = await sb.from("admin_users").select("user_id").eq("user_id",data.session.user.id).maybeSingle();
+      if (!cancelled) setState(membership.error ? "error" : membership.data ? "mfa" : "not-admin");
     });
 
     const { data: sub } = sb.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") router.replace("/login");
+      if (event === "SIGNED_OUT") { setState("checking"); router.replace("/login"); }
     });
     return () => {
       cancelled = true;
@@ -64,6 +71,13 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   if (state === "checking") {
     return <p className="p-10 text-center text-muted">확인 중…</p>;
   }
+
+  if (state === "mfa") return <AdminSecondFactor signOut={signOut} />;
+  if (state === "error") return <main className="p-10 text-center">
+    <p>권한을 확인하지 못했어요.</p>
+    <Button onClick={() => window.location.reload()}>다시 확인</Button>
+    <Button onClick={signOut}>로그아웃</Button>
+  </main>;
 
   if (state === "not-admin") {
     return (

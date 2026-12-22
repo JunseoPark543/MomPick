@@ -3,8 +3,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-// The normal migration schedules requests to production. Copy only code and version pins,
-// then omit that single schedule so this project remains isolated from the hosted service.
+// 로컬 시험에서는 외부 예약 호출을 등록하지 않고 기존 자동 가입 시험을 유지한다.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.join(root, 'supabase');
 const sandbox = path.join(root, 'local-data', 'ulbebe-sandbox', 'supabase');
@@ -14,7 +13,9 @@ fs.mkdirSync(path.join(sandbox, '.temp'), { recursive: true });
 
 const config = fs.readFileSync(path.join(source, 'config.toml'), 'utf8');
 assert.ok(config.includes('project_id = "mompick"'));
-fs.writeFileSync(path.join(sandbox, 'config.toml'), config.replace('project_id = "mompick"', 'project_id = "mompick_ulbebe_local"'));
+fs.writeFileSync(path.join(sandbox, 'config.toml'), config
+  .replace('project_id = "mompick"', 'project_id = "mompick_ulbebe_local"')
+  .replace('enable_confirmations = true', 'enable_confirmations = false'));
 
 // Mirror only the service version pins; never copy the linked project or database URL.
 for (const name of ['gotrue-version', 'postgres-version', 'rest-version', 'storage-version']) {
@@ -25,14 +26,9 @@ for (const name of ['gotrue-version', 'postgres-version', 'rest-version', 'stora
 const fileNames = fs.readdirSync(path.join(source, 'migrations')).filter((name) => name.endsWith('.sql'));
 for (const name of fileNames) {
   let content = fs.readFileSync(path.join(source, 'migrations', name), 'utf8');
-  if (name === '20261205165429_instagram_dm_schedule.sql') {
-    const pattern = /select cron\.schedule\(\s*'instagram-dm-scheduler',[\s\S]*?\$job\$\s*\);/g;
-    const matches = [...content.matchAll(pattern)];
-    assert.equal(matches.length, 1, 'Could not safely isolate the production scheduler');
-    assert.ok(matches[0][0].includes('net.http_post'));
-    content = content.replace(pattern, '-- Local test: omit the scheduler that calls the production endpoint.');
-    assert.ok(!content.includes('net.http_post'));
-  }
+  content = content.replace(/select cron\.schedule\([\s\S]*?\$job\$[\s\S]*?\$job\$\s*\);/gi,
+    '-- Local test: scheduled jobs disabled.');
+  assert.doesNotMatch(content, /cron\.schedule\s*\(/i);
   fs.writeFileSync(path.join(sandbox, 'migrations', name), content);
 }
 for (const directory of fs.readdirSync(path.join(source, 'functions'), { withFileTypes: true }).filter((entry) => entry.isDirectory())) {

@@ -10,6 +10,7 @@ export async function instagramDmAdminError(): Promise<{ error: string; status: 
 
   const cookieStore = await cookies();
   const supabase = createServerClient<Database>(supabaseUrl, publishableKey, {
+    cookieOptions: { sameSite: "lax", secure: process.env.NODE_ENV === "production" },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (items) => {

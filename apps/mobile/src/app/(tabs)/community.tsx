@@ -49,7 +49,7 @@ export default function CommunityScreen() {
   const overview = (feed === 'all' || feed === 'local') && !category && !search;
   const { posts, popularPosts, loading, refreshing, loadingMore, errorMessage, refresh, loadMore } = useCommunityPosts({
     feed, sigungu, cohortMonth: childBirthMonth, category, search, showPopular: overview, userId: session?.user.id,
-    enabled: !showingContests,
+    enabled: !showingContests && (feed !== 'cohort' || !!childBirthMonth),
   });
 
   function scrollToStart() {
@@ -153,7 +153,16 @@ export default function CommunityScreen() {
           </ScrollView>
         </View>
 
-        {showingContests ? (
+        {tab === 'cohort' && !childBirthMonth ? (
+          <View style={styles.contests}>
+            <Ionicons name="people-outline" size={32} color={colors.primary} />
+            <Text style={styles.contestsText}>출산 후 연월을 등록하면 같은 달에 태어난 동기들을 만날 수 있어요.</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push({pathname:'/profile/[field]',params:{field:'child'}})}>
+              <Text style={styles.moreText}>아이 출생 연월 등록하기</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => selectBoard('local')}><Text style={styles.moreText}>우리 동네에서 이야기하기</Text></Pressable>
+          </View>
+        ) : showingContests ? (
           <View style={styles.contests}>
             <Ionicons name="trophy-outline" size={30} color={colors.primary} />
             <Text style={styles.contestsText}>아직 등록된 대회가 없어요.</Text>

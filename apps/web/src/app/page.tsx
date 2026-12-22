@@ -3,10 +3,10 @@ import { APP_WEB_URL } from "@/lib/links";
 import { visual } from "@/lib/photos";
 
 const TRUST = [
-  { title: "성인 보호자만", text: "만 19세 이상 보호자만 가입할 수 있어요. 가입 조건은 서버에서 한 번 더 확인해요." },
+  { title: "성인 보호자만", text: "가입자가 만 19세 이상 보호자임을 직접 확인해요. 서버에서도 동의 여부를 확인해요." },
   { title: "아이 정보는 출생 연월만", text: "월령 계산에 필요한 출생 연월만 받아요. 아이 이름·사진·건강 정보는 받지 않아요." },
   { title: "동네는 동 이름까지만", text: "동네를 설정할 때는 동 이름까지만 받아요. 집 주소를 입력할 필요가 없어요." },
-  { title: "신고와 차단", text: "불편한 글·매물·채팅은 바로 신고·차단할 수 있어요. 여러 명이 신고하면 먼저 가려진 뒤 운영팀이 확인해요." },
+  { title: "신고와 차단", text: "불편한 글·매물·채팅은 바로 신고·차단할 수 있어요. 여러 명이 신고한 글과 매물은 먼저 가려지고, 채팅 신고는 운영팀이 검토해요." },
 ];
 
 export default function HomePage() {
@@ -19,7 +19,7 @@ export default function HomePage() {
           함께 키우는 육아
         </h1>
         <p className="mt-6 max-w-[560px] text-[18px] leading-[1.75] text-sub md:text-[20px]">
-          맘픽은 0~24개월 아이를 키우는 보호자를 위한 동네 육아 서비스예요. 같은 동네, 같은 달에 태어난 아이의 엄마들과 이야기하고 육아용품을 나눠요.
+          출산을 준비하는 예비 부모부터 0~24개월 아이를 키우는 보호자까지. 동네 이웃과 육아용품을 나누고, 출산 후에는 같은 달에 태어난 아이의 부모와 이야기해요.
         </p>
         <a href={APP_WEB_URL} className="mt-10 inline-block text-[17px] font-semibold text-brand hover:underline">
           웹에서 맘픽 둘러보기 ↗

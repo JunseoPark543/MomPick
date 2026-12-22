@@ -11,11 +11,12 @@ import { supabase } from '@/lib/supabase';
 
 type Props = {
   onDone: () => void;
+  onSkip?: () => void;
   // 내 정보 수정에서 쓸 때 버튼 문구 (기본: 다음)
   submitLabel?: string;
 };
 
-export default function ChildStep({ onDone, submitLabel = '다음' }: Props) {
+export default function ChildStep({ onDone, onSkip, submitLabel = '다음' }: Props) {
   const { refresh } = useProfile();
   const [birth, setBirth] = useState<YearMonth | null>(null);
   // 이전 단계로 돌아왔다가 다시 온 경우, 이미 저장한 아이 정보를 고친다
@@ -63,8 +64,11 @@ export default function ChildStep({ onDone, submitLabel = '다음' }: Props) {
   return (
     <StepFrame
       title="아이가 언제 태어났나요?"
-      description={'같은 월령 엄마들의 글과 꼭 맞는 상품을 보여드려요.\n태어난 연도와 달만 받아요.'}
-      footer={<AppButton title={submitLabel} onPress={handleNext} loading={saving} />}>
+      description={onSkip ? '예비 부모도 바로 시작할 수 있어요. 출생 연월은 나중에 등록해도 돼요.' : '태어난 연도와 달만 등록하면 같은 달에 태어난 동기 모임을 볼 수 있어요.'}
+      footer={<View>
+        <AppButton title={submitLabel} onPress={handleNext} loading={saving} disabled={!birth} />
+        {onSkip && <AppButton title="출산 전이거나 나중에 입력할게요" variant="text" onPress={onSkip} disabled={saving} />}
+      </View>}>
       <MonthPicker value={birth} onChange={setBirth} />
 
       {birth ? (
