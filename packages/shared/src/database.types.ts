@@ -1497,6 +1497,8 @@ export type Database = {
           neighborhood_code: string
           owned_item_id: string | null
           price: number
+          accident_free: boolean
+          recall_reviewed: boolean
           safe_pay_available: boolean
           seller_id: string
           size: string | null
@@ -1526,6 +1528,8 @@ export type Database = {
           neighborhood_code: string
           owned_item_id?: string | null
           price: number
+          accident_free?: boolean
+          recall_reviewed?: boolean
           safe_pay_available?: boolean
           seller_id?: string
           size?: string | null
@@ -1554,6 +1558,8 @@ export type Database = {
           neighborhood_code?: string
           owned_item_id?: string | null
           price?: number
+          accident_free?: boolean
+          recall_reviewed?: boolean
           safe_pay_available?: boolean
           seller_id?: string
           size?: string | null
@@ -1706,6 +1712,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      trade_report_context: {
+        Args: { p_report_id: string }
+        Returns: { nickname: string | null; reporter_count: number; held_until: string | null; excerpts: Json }[]
+      }
+      manage_trade_hold: {
+        Args: { p_report_id: string; p_note: string; p_days: number }
+        Returns: undefined
+      }
       apply_perk: { Args: { p_perk: string }; Returns: undefined }
       apply_seller: {
         Args: {

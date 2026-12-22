@@ -1,6 +1,7 @@
 "use client";
 
 import { REPORT_REASON_LABELS, REPORT_STATUS_LABELS, label } from "@mompick/shared";
+import TradeReview from "./TradeReview";
 import { useState } from "react";
 
 import { Badge, Button, Empty, ErrorText, Loading, PageTitle, Table, Td } from "@/components/ui";
@@ -64,7 +65,7 @@ export default function ReportsPage() {
     <>
       <PageTitle
         title="신고"
-        description="같은 대상을 여러 명이 신고하면 자동으로 숨겨져요. 확인 후 숨김을 유지하거나 풀어 주세요."
+        description="글·댓글·매물은 여러 명이 신고하면 가려져요. 거래 신고는 대화를 검토한 뒤 직접 조치해 주세요."
         right={
           <div className="flex gap-2">
             <Button variant={filter === "pending" ? "primary" : "secondary"} onClick={() => setFilter("pending")}>
@@ -92,6 +93,7 @@ export default function ReportsPage() {
                     {t.hidden ? <Badge tone="red">숨김 중</Badge> : null}
                   </div>
                   <p className="mt-1 line-clamp-2 max-w-md">{t.text}</p>
+                  {(r.chat_room_id || r.used_item_id) && <TradeReview key={r.id + r.status} id={r.id} dismissed={r.status === "dismissed"} reload={reload} />}
                 </Td>
                 <Td>
                   {label(REPORT_REASON_LABELS, r.reason)}

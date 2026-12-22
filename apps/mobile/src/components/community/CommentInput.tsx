@@ -95,6 +95,7 @@ export default function CommentInput({ postId, onPosted }: Props) {
         </Pressable>
       </View>
 
+      <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 6 }}>아이 이름, 건강 정보, 상세 주소와 연락처는 댓글에 남기지 마세요.</Text>
       {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
     </View>
   );

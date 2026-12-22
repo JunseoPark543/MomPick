@@ -43,6 +43,8 @@ export type UsedItem = {
   size: string | null;
   usage_period: string | null;
   safe_pay_available: boolean;
+  recall_reviewed: boolean;
+  accident_free: boolean;
   image_paths: string[];
   status: UsedStatus;
   chat_count: number;
@@ -53,7 +55,7 @@ export type UsedItem = {
 
 // 판매자 연결을 명시한다 (구매자 연결과 헷갈리지 않게)
 export const USED_COLUMNS =
-  'id, seller_id, title, description, category, price, condition, size, usage_period, safe_pay_available, image_paths, status, chat_count, created_at, seller:profiles!used_items_seller_id_fkey(nickname), neighborhood:neighborhoods!inner(sigungu, dong)';
+  'id, seller_id, title, description, category, price, condition, size, usage_period, recall_reviewed, accident_free, safe_pay_available, image_paths, status, chat_count, created_at, seller:profiles!used_items_seller_id_fkey(nickname), neighborhood:neighborhoods!inner(sigungu, dong)';
 
 const BUCKET = 'used-images';
 export const MAX_IMAGES = 10;
@@ -68,6 +70,10 @@ export async function uploadUsedImage(userId: string, uri: string): Promise<stri
   const rendered = await ImageManipulator.manipulate(uri).resize({ width: 1280 }).renderAsync();
   const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.7 });
   const body = await (await fetch(saved.uri)).arrayBuffer();
+
+  if (body.byteLength > 5 * 1024 * 1024 || body.byteLength < 4 || new DataView(body).getUint16(0) !== 0xffd8) {
+    throw new Error('5MB 이하의 사진을 골라 주세요.');
+  }
 
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg' });

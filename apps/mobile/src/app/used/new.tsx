@@ -6,6 +6,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, Text
 
 import AppButton from '@/components/AppButton';
 import AppTextInput from '@/components/AppTextInput';
+import { needsSafetyReview } from '@/lib/tradeSafety';
 import CheckRow from '@/components/CheckRow';
 import FormScreen from '@/components/FormScreen';
 import SegmentedTabs from '@/components/SegmentedTabs';
@@ -66,7 +67,9 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
   const [description, setDescription] = useState(() => initialDraft
     ? (isUsedInventoryEnabled ? [`${initialDraft.title} 판매합니다.`, initialDraft.appearance].filter(Boolean).join('\n') : draftDescription(initialDraft))
     : '');
-  const [safePay, setSafePay] = useState(true);
+  const [reviewed, setReviewed] = useState(false);
+  const [accidentFree, setAccidentFree] = useState(false);
+  const needsReview = needsSafetyReview(category);
   const [errorMessage, setErrorMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [missingDraft] = useState(Boolean(token && !initialDraft));
@@ -102,6 +105,8 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
     if (!isFree && !priceNumber) return setErrorMessage('가격을 입력하거나 나눔을 선택해 주세요.');
     if (!Number.isSafeInteger(priceNumber) || priceNumber > 2147483647) return setErrorMessage('가격은 21억 4748만 3647원까지 입력할 수 있어요.');
     if (!condition) return setErrorMessage('상품 상태를 선택해 주세요.');
+    if (needsReview && (!reviewed || !usagePeriod.trim())) return setErrorMessage('사용 기간과 리콜 여부를 확인해 주세요.');
+    if (category === 'carseat' && !accidentFree) return setErrorMessage('사고 이력이 있거나 확인할 수 없는 카시트는 등록할 수 없어요.');
     if (!session) return;
 
     submitting.current = true;
@@ -126,7 +131,9 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
           size: size.trim() || null,
           usage_period: usagePeriod.trim() || null,
           description: description.trim(),
-          safe_pay_available: safePay,
+          safe_pay_available: false,
+          recall_reviewed: needsReview && reviewed,
+          accident_free: category === 'carseat' && accidentFree,
           image_paths: uploaded,
           ...(isUsedInventoryEnabled ? { listing_brand: brand.trim() || null, listing_model: model.trim() || null } : {}),
           ...(ownedItemId ? { owned_item_id: ownedItemId } : {}),
@@ -141,7 +148,7 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
       const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
       if (!attemptedInsert || /^[0-9A-Z]{5}$/.test(code)) await deleteUsedImages(uploaded).catch(() => undefined);
       if (active.current) {
-        setErrorMessage(code === '23505' && ownedItemId ? '이미 판매글이 있어요. 내 육아용품에서 판매글을 확인해 주세요.' : '등록을 확인할 수 없어요. 내 거래 내역을 확인한 뒤 다시 시도해 주세요.');
+        setErrorMessage(code === 'P0022' ? '신고 검토로 거래 이용이 일시 제한됐어요.' : code === '23505' && ownedItemId ? '이미 판매글이 있어요. 내 육아용품에서 판매글을 확인해 주세요.' : '등록을 확인할 수 없어요. 내 거래 내역을 확인한 뒤 다시 시도해 주세요.');
         setSaving(false);
         submitting.current = false;
       }
@@ -158,6 +165,7 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
     <FormScreen>
       {ownedItemId && <Text style={styles.hint}>선택한 사진과 아래 내용이 판매글에 공개돼요. 구매일·구매 금액·사용 여부는 내 보관함에만 남아요.</Text>}
       {missingDraft && <Text style={styles.hint}>초안을 불러올 수 없어요. 아래에서 판매글을 직접 작성해 주세요.</Text>}
+      <Text style={styles.hint}>물건만 보이는 사진을 골라 주세요. 얼굴, 택배 송장, 주소와 연락처가 보이면 사진을 바꿔 주세요.</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photos}>
         {images.length < MAX_IMAGES ? (
           <Pressable accessibilityRole="button" onPress={pickImages} style={styles.addPhoto}>
@@ -193,7 +201,7 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
         <View style={styles.bleed}>
           <SegmentedTabs<UsedCategory>
             value={category}
-            onChange={setCategory}
+            onChange={(value) => { setCategory(value); setReviewed(false); setAccidentFree(false); }}
             options={USED_CATEGORIES.map((c) => ({ value: c, label: USED_CATEGORY_LABELS[c] }))}
           />
         </View>
@@ -231,7 +239,7 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
         </View>
         <View style={styles.col}>
           <AppTextInput
-            label="사용 기간 (선택)"
+            label={needsReview ? "사용 기간 (필수)" : "사용 기간 (선택)"}
             value={usagePeriod}
             onChangeText={setUsagePeriod}
             placeholder="예: 6개월"
@@ -256,8 +264,15 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
 
       <View style={styles.section}>
         <Text style={styles.label}>거래 방식</Text>
-        <Text style={styles.hint}>만나서 하는 직거래는 항상 무료로 가능해요.</Text>
-        <CheckRow label="앱 안 안전결제도 받을게요" checked={safePay} onToggle={() => setSafePay((v) => !v)} />
+        <Text style={styles.hint}>수수료 없는 직거래만 가능해요. 사람이 많은 공공장소에서 물건을 확인한 뒤 거래해 주세요.</Text>
+        {needsReview && (
+          <>
+            <Text style={styles.label}>등록 전 확인</Text>
+            <Text style={styles.hint}>제품 모델과 제조사 안내를 확인해 주세요. 리콜 대상이거나 이력을 모르면 등록하지 마세요.</Text>
+            <CheckRow label="리콜 대상이 아님을 확인했어요" checked={reviewed} onToggle={() => setReviewed((v) => !v)} />
+            {category === 'carseat' && <CheckRow label="사고 이력이 없는 카시트예요" checked={accidentFree} onToggle={() => setAccidentFree((v) => !v)} />}
+          </>
+        )}
       </View>
 
       {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}

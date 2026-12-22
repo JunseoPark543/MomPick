@@ -147,7 +147,11 @@ function UsedItemDetail() {
             <Spec label="상태" value={CONDITION_LABELS[item.condition]} />
             {item.size ? <Spec label="사이즈" value={item.size} /> : null}
             {item.usage_period ? <Spec label="사용 기간" value={item.usage_period} /> : null}
-            <Spec label="거래 방식" value={item.safe_pay_available ? '직거래 · 안전결제' : '직거래만'} />
+            <Spec label="거래 방식" value="직거래만 · 수수료 없음" />
+            {(item.category === 'carseat' || item.category === 'feeding') && (
+              <Spec label="리콜 대상" value={item.recall_reviewed ? '해당 없음 (판매자 답변)' : '미확인'} />
+            )}
+            {item.category === 'carseat' && <Spec label="사고 이력" value={item.accident_free ? '없음 (판매자 답변)' : '미확인'} />}
           </View>
 
           {item.description ? <Text style={styles.description}>{item.description}</Text> : null}
@@ -201,7 +205,6 @@ function UsedItemDetail() {
         <View style={styles.bottomInner}>
           <View style={styles.priceBox}>
             <Text style={styles.price}>{item.price === 0 ? '나눔 🧡' : formatWon(item.price)}</Text>
-            {item.safe_pay_available ? <Text style={styles.safePay}>안전결제 가능</Text> : null}
           </View>
           <View style={styles.cta}>
             {isMine ? (
@@ -368,11 +371,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '800',
     color: colors.text,
-  },
-  safePay: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#2A6FDB',
   },
   cta: {
     minWidth: 140,

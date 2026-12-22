@@ -46,6 +46,9 @@ export async function publishUlbebeAction(action: AgentAction, photoUri: string 
     if (error || !data) throw new Error('게시 결과를 확인할 수 없어요. 동네 게시판을 확인한 뒤 다시 시도해 주세요.');
     return { type: 'community' as const, id: data.id };
   }
+  if (action.category === 'carseat' || action.category === 'feeding') {
+    throw new Error('이 품목은 사용 기간과 리콜 여부 확인이 필요해요. 중고 탭의 직접 등록하기를 이용해 주세요.');
+  }
   if (!photoUri) throw new Error('중고 물품 사진을 첨부해 주세요.');
   const path = await uploadUsedImage(userId, photoUri);
   if (await currentUserId() !== userId) {
