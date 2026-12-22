@@ -64,7 +64,7 @@ export default function SignupScreen() {
     }
     // 이메일 확인이 켜져 있으면 바로 로그인되지 않는다
     if (!data.session) {
-      setInfoMessage('가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.');
+      setInfoMessage('가입 확인 메일을 확인해 주세요. 가입한 브라우저에서 링크를 열거나, 메일 확인 후 직접 로그인해 주세요.');
     }
     // 바로 로그인되면 자동으로 홈 화면으로 넘어간다
   }
@@ -74,6 +74,7 @@ export default function SignupScreen() {
       <Text style={styles.intro}>맘픽과 함께 동네 육아 이야기를 나눠요.</Text>
       <AppTextInput
         label="이메일"
+        accessibilityLabel="이메일"
         value={email}
         onChangeText={setEmail}
         placeholder="example@email.com"
@@ -84,6 +85,7 @@ export default function SignupScreen() {
       />
       <AppTextInput
         label="비밀번호"
+        accessibilityLabel="비밀번호"
         value={password}
         onChangeText={setPassword}
         placeholder={`${MIN_PASSWORD_LENGTH}자 이상`}
@@ -94,6 +96,7 @@ export default function SignupScreen() {
       />
       <AppTextInput
         label="비밀번호 확인"
+        accessibilityLabel="비밀번호 확인"
         value={passwordConfirm}
         onChangeText={setPasswordConfirm}
         placeholder="한 번 더 입력"
