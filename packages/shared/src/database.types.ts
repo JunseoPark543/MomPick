@@ -1723,6 +1723,14 @@ export type Database = {
       record_member_week: { Args: { p_partner?: string }; Returns: undefined }
       use_partner_offer: { Args: { p_id: string }; Returns: string }
       partner_dashboard: { Args: never; Returns: Json }
+      active_trade_holds: {
+        Args: never
+        Returns: { member_id: string; nickname: string | null; expires_at: string; note: string }[]
+      }
+      release_trade_hold: {
+        Args: { p_member: string; p_until: string; p_note: string }
+        Returns: undefined
+      }
       trade_report_context: {
         Args: { p_report_id: string }
         Returns: { nickname: string | null; reporter_count: number; held_until: string | null; excerpts: Json }[]
