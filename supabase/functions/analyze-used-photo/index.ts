@@ -1,3 +1,4 @@
+import { cleanAnalysisJpeg } from "../_shared/checked-jpeg.ts";
 import { handlePhotoAnalysis, type AnalysisMetric } from "./handler.ts";
 
 function publishableKey(): string {
@@ -32,6 +33,7 @@ async function measure(metric: AnalysisMetric) {
 }
 
 Deno.serve((request) => handlePhotoAnalysis(request, {
+  cleanPhoto: cleanAnalysisJpeg,
   enabled: Deno.env.get("USED_PHOTO_AI_ENABLED") === "true",
   geminiKey: Deno.env.get("GEMINI_API_KEY") ?? "",
   model, measure,

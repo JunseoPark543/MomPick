@@ -75,10 +75,14 @@ export async function uploadUsedImage(userId: string, uri: string): Promise<stri
     throw new Error('5MB 이하의 사진을 골라 주세요.');
   }
 
-  const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg' });
-  if (error) throw error;
-  return path;
+  const { data, error } = await supabase.functions.invoke<{ path: string }>('upload-used-photo', {
+    body,
+    headers: { 'Content-Type': 'image/jpeg' },
+  });
+  if (error || typeof data?.path !== 'string' || !data.path.startsWith(userId + '/')) {
+    throw new Error('사진 형식과 크기를 확인하고 다시 시도해 주세요.');
+  }
+  return data.path;
 }
 
 export async function deleteUsedImages(paths: string[]) {

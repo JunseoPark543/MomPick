@@ -1,3 +1,4 @@
+import { cleanAnalysisJpeg } from "../_shared/checked-jpeg.ts";
 import { handleAgent } from "./handler.ts";
 
 function publishableKey() {
@@ -9,6 +10,7 @@ function publishableKey() {
 }
 
 Deno.serve((request) => handleAgent(request, {
+  cleanPhoto: cleanAnalysisJpeg,
   enabled: Deno.env.get("ULBEBE_CHAT_ENABLED") !== "false",
   supabaseUrl: Deno.env.get("SUPABASE_URL") ?? "",
   publishableKey: publishableKey(),

@@ -1,7 +1,7 @@
 import { validateAction, type UsedAction } from "./actions.ts";
 
 type Message = { role: "user" | "assistant"; text: string };
-export type AgentConfig = { enabled: boolean; supabaseUrl: string; publishableKey: string; geminiKey: string; model: string };
+export type AgentConfig = { cleanPhoto: (image: string) => string | null; enabled: boolean; supabaseUrl: string; publishableKey: string; geminiKey: string; model: string };
 const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "authorization, apikey, x-client-info, content-type", "cache-control": "no-store" };
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const MAX_PHOTO_BASE64 = 4 * Math.ceil(MAX_PHOTO_BYTES / 3);
@@ -77,7 +77,8 @@ export async function handleAgent(request: Request, config: AgentConfig, fetcher
     if (!body || typeof body !== "object" || Array.isArray(body) || !Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 12 || typeof body.photoAttached !== "boolean") return error(400, "대화 내용을 확인해 주세요.");
     if (text.length - (typeof body.imageBase64 === "string" ? body.imageBase64.length : 0) > 16000) return error(413, "대화가 너무 길어요. 새 대화로 시작해 주세요.");
     if (body.photoAttached && typeof body.imageBase64 === "string" && body.imageBase64.length > MAX_PHOTO_BASE64) return error(413, "사진이 너무 커요. 다른 사진으로 시도해 주세요.");
-    if (body.photoAttached ? !validPhotoBase64(body.imageBase64) : body.imageBase64 != null) return error(400, "물품 사진을 다시 선택해 주세요.");
+    const photo = body.photoAttached && validPhotoBase64(body.imageBase64) ? config.cleanPhoto(body.imageBase64) : null;
+    if (body.photoAttached ? !photo : body.imageBase64 != null) return error(400, "물품 사진을 다시 선택해 주세요.");
     const messages: Message[] = [];
     for (const message of body.messages) {
       if (!message || !["user", "assistant"].includes(message.role) || typeof message.text !== "string" || !message.text.trim() || message.text.length > 1000) return error(400, "대화 내용을 확인해 주세요.");
@@ -93,7 +94,7 @@ export async function handleAgent(request: Request, config: AgentConfig, fetcher
       method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": config.geminiKey },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: prompt }] }, contents: [{ role: "user", parts: [
         { text: JSON.stringify({ messages, photoAttached: body.photoAttached }) },
-        ...(body.photoAttached ? [{ inlineData: { mimeType: "image/jpeg", data: body.imageBase64 } }] : []),
+        ...(body.photoAttached ? [{ inlineData: { mimeType: "image/jpeg", data: photo } }] : []),
       ] }], generationConfig: { responseMimeType: "application/json", maxOutputTokens: 2048 } }),
       redirect: "error", signal: AbortSignal.timeout(30000),
     });

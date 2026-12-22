@@ -8,6 +8,9 @@ project_id = "mompick"
 [functions.instagram-dm]
 verify_jwt = false
 
+[functions.upload-used-photo]
+verify_jwt = true
+
 [functions.analyze-used-photo]
 # 플랫폼과 함수에서 각각 로그인 토큰을 확인한다.
 verify_jwt = true

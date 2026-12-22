@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handleAgent, type AgentConfig } from "./handler.ts";
 
-const config: AgentConfig = { enabled: true, supabaseUrl: "https://local.invalid", publishableKey: "test-public", geminiKey: "test-provider", model: "test-model" };
+const config: AgentConfig = { cleanPhoto: image => image === imageBase64 ? image : null, enabled: true, supabaseUrl: "https://local.invalid", publishableKey: "test-public", geminiKey: "test-provider", model: "test-model" };
 const payload = { messages: [{ role: "user", text: "동네에 질문 글 올려줘" }], photoAttached: false };
 const imageBase64 = btoa("\xff\xd8\xff\xe0test\xff\xd9");
 function request(body: unknown = payload, token = "Bearer test-session") {

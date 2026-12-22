@@ -1,6 +1,7 @@
 import { handlePhotoAnalysis, type PhotoConfig } from "./handler.ts";
 
 const config: PhotoConfig = {
+  cleanPhoto: image => image === imageBase64 ? image : null,
   enabled: true, supabaseUrl: "https://local.invalid", publishableKey: "test-public",
   geminiKey: "test-provider", model: "test-model",
 };

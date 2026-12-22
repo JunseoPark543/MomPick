@@ -5,6 +5,7 @@ const MAX_BODY_BYTES = MAX_BASE64_LENGTH + 512;
 const categories = ["stroller", "carseat", "carrier", "toy", "clothes", "feeding", "book", "etc"];
 
 export type PhotoConfig = {
+  cleanPhoto: (image: string) => string | null;
   enabled: boolean;
   supabaseUrl: string;
   publishableKey: string;
@@ -161,7 +162,8 @@ export async function handlePhotoAnalysis(request: Request, config: PhotoConfig,
     const account = await user.json();
     if (!account?.id || account.is_anonymous) throw new PhotoError("auth_required");
 
-    const image = await readPhoto(request);
+    const image = config.cleanPhoto(await readPhoto(request));
+    if (!image) throw new PhotoError("invalid_image");
     const reserved = await fetcher(`${config.supabaseUrl}/rest/v1/rpc/reserve_used_photo_analysis_status`, {
       method: "POST", headers: { ...headers, "content-type": "application/json" }, body: "{}",
       redirect: "error", signal: AbortSignal.timeout(8000),
