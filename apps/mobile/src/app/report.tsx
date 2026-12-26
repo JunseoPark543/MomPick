@@ -73,10 +73,11 @@ export default function ReportScreen() {
 
   return (
     <FormScreen>
+      {chatRoomId && <Text style={styles.doneText}>운영자는 신고 직전 메시지 최대 20개를 검토할 수 있어요. 신고 사유에 계좌번호나 연락처를 적지 마세요.</Text>}
       <Text style={styles.title}>이 {targetName}을 신고하는 이유를 골라 주세요</Text>
 
       <View>
-        {REASONS.map((r) => {
+        {REASONS.filter((r) => (usedItemId || chatRoomId) || r !== 'fraud').map((r) => {
           const selected = r === reason;
           return (
             <Pressable

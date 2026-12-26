@@ -18,6 +18,7 @@ export const FACT_CHECK_LABELS: Record<string, string> = {
 };
 
 export const REPORT_REASON_LABELS: Record<string, string> = {
+  fraud: '거래 사기·외부 결제 유도',
   spam: '스팸·광고',
   abuse: '욕설·비방·혐오',
   privacy: '개인정보 노출',

@@ -17,15 +17,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
-import { areGradesVisible } from '@/constants/launch';
 import { colors, fontSize } from '@/constants/theme';
-import CouponPicker from '@/components/CouponPicker';
 import { useAuth } from '@/lib/auth';
+import { chatRisk } from '@/lib/tradeSafety';
 import { blockUser } from '@/lib/block';
-import type { UserCoupon } from '@/lib/coupons';
-import { useProfile } from '@/lib/profile';
 import { rpcErrorMessage } from '@/lib/rpcError';
-import { DEFAULT_SETTINGS, fetchSettings, type AppSettings } from '@/lib/settings';
 import { useLevelCheck } from '@/lib/useLevelCheck';
 import { CHAT_ROOM_COLUMNS, type ChatMessage, type ChatRoom } from '@/lib/chat';
 import { confirm } from '@/lib/confirm';
@@ -41,10 +37,7 @@ export default function ChatRoomScreen() {
 
   const [room, setRoom] = useState<ChatRoom | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const { profile } = useProfile();
   const levelCheck = useLevelCheck();
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-  const [feeCoupon, setFeeCoupon] = useState<UserCoupon | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
@@ -55,11 +48,9 @@ export default function ChatRoomScreen() {
     Promise.all([
       supabase.from('chat_rooms').select(CHAT_ROOM_COLUMNS).eq('id', roomId).maybeSingle<ChatRoom>(),
       supabase.from('chat_messages').select('*').eq('room_id', roomId).order('id').returns<ChatMessage[]>(),
-      fetchSettings(),
-    ]).then(([roomResult, messageResult, loadedSettings]) => {
+    ]).then(([roomResult, messageResult]) => {
       setRoom(roomResult.data);
       setMessages(messageResult.data ?? []);
-      setSettings(loadedSettings);
       setLoading(false);
     });
 
@@ -83,7 +74,9 @@ export default function ChatRoomScreen() {
 
   async function send() {
     const body = text.trim();
-    if (!body) return;
+    if (!body || sending) return;
+    const risk = chatRisk(body);
+    if (risk && !(await confirm('보내기 전 확인해 주세요', risk, '그래도 보내기'))) return;
     setSending(true);
     const { data, error } = await supabase
       .from('chat_messages')
@@ -93,7 +86,7 @@ export default function ChatRoomScreen() {
     setSending(false);
     if (error || !data) {
       // 차단 관계면 서버 규칙(RLS)이 막는다
-      setSendError('메시지를 보낼 수 없어요. 차단된 대화이거나 연결이 불안정해요.');
+      setSendError(error?.code === 'P0022' ? '거래 이용이 일시 제한됐어요. 잠시 후 다시 확인해 주세요.' : '메시지를 보낼 수 없어요. 차단된 대화이거나 연결이 불안정해요.');
       return;
     }
     setSendError('');
@@ -101,20 +94,17 @@ export default function ChatRoomScreen() {
     setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data]));
   }
 
-  async function completeTrade(method: 'direct' | 'safe') {
+  async function completeTrade() {
     if (!room?.item) return;
-    const label = method === 'direct' ? '직거래' : '안전결제';
     const ok = await confirm(
       '거래 완료',
-      `${room.buyer?.nickname ?? '구매자'}님과 ${label}로 거래를 완료할까요? 완료 후에는 되돌릴 수 없어요.`,
+      `${room.buyer?.nickname ?? '구매자'}님과 직거래로 거래를 완료할까요? 완료 후에는 되돌릴 수 없어요.`,
       '완료',
     );
     if (!ok) return;
     const { error } = await supabase.rpc('complete_used_trade', {
       p_room_id: room.id,
-      p_method: method,
-      // 이 함수는 쿠폰이 없으면 값을 아예 안 보내면 된다 (서버 기본값 null)
-      p_coupon_id: method === 'safe' ? feeCoupon?.id : undefined,
+      p_method: 'direct',
     });
     if (error) {
       await confirm('완료하지 못했어요', rpcErrorMessage(error));
@@ -142,12 +132,7 @@ export default function ChatRoomScreen() {
   const item = room.item;
   const isSold = item?.status === 'sold';
 
-  // 안전결제 수수료 (서버와 같은 계산: 기본 수수료 → 등급 할인 → 수수료 쿠폰)
-  const level = profile?.level ?? 0;
-  const levelDiscount = settings.used_fee_discount_by_level[String(level)] ?? 0;
-  const discountLabel = areGradesVisible ? `Lv.${level} 등급 할인` : '수수료 할인';
-  const baseFee = item ? Math.round(item.price * settings.used_safe_pay_fee_rate * (100 - levelDiscount) / 100) : 0;
-  const fee = feeCoupon ? Math.round((baseFee * (100 - feeCoupon.template.value)) / 100) : baseFee;
+  const draftRisk = chatRisk(text);
 
   return (
     <KeyboardAvoidingView
@@ -196,18 +181,8 @@ export default function ChatRoomScreen() {
 
       {showComplete && item ? (
         <View style={styles.completePanel}>
-          <Text style={styles.completeTitle}>{room.buyer?.nickname}님과 어떻게 거래했나요?</Text>
-          <AppButton title="만나서 직거래 (수수료 없음)" onPress={() => completeTrade('direct')} />
-          {item.safe_pay_available ? (
-            <>
-              <AppButton title={`앱 안 안전결제 (수수료 ${formatWon(fee)})`} variant="text" onPress={() => completeTrade('safe')} />
-              <Text style={styles.feeHint}>
-                기본 수수료 {(settings.used_safe_pay_fee_rate * 100).toFixed(1)}%
-                {levelDiscount > 0 ? ` · ${discountLabel} ${levelDiscount}%` : ''} · 데모라 실제 결제는 되지 않아요
-              </Text>
-              <CouponPicker kinds={['used_fee_percent']} value={feeCoupon} onChange={setFeeCoupon} />
-            </>
-          ) : null}
+          <Text style={styles.completeTitle}>{room.buyer?.nickname}님과 만나서 거래했나요?</Text>
+          <AppButton title="만나서 직거래 (수수료 없음)" onPress={completeTrade} />
         </View>
       ) : null}
 
@@ -223,9 +198,23 @@ export default function ChatRoomScreen() {
         contentContainerStyle={styles.listContent}
         renderItem={({ item: message }) => {
           const mine = message.sender_id === myId;
+          const risk = !mine && chatRisk(message.body);
           return (
-            <View style={[styles.bubbleRow, mine && styles.bubbleRowMine]}>
-              <Text style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther]}>{message.body}</Text>
+            <View>
+              <View style={[styles.bubbleRow, mine && styles.bubbleRowMine]}>
+                <Text style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther]}>{message.body}</Text>
+              </View>
+              {risk && (
+                <View style={styles.warning}>
+                  <Text style={styles.warningText}>{risk}</Text>
+                  <View style={styles.headerActions}>
+                    <Pressable onPress={() => router.push({ pathname: '/report', params: { chatRoomId: room.id } })}>
+                      <Text style={styles.headerAction}>대화 신고</Text>
+                    </Pressable>
+                    <Pressable onPress={handleBlock}><Text style={styles.headerAction}>상대 차단</Text></Pressable>
+                  </View>
+                </View>
+              )}
             </View>
           );
         }}
@@ -237,6 +226,7 @@ export default function ChatRoomScreen() {
         }
       />
 
+      {draftRisk && <Text accessibilityRole="alert" style={[styles.warning, styles.warningText]}>{draftRisk}</Text>}
       {sendError ? <Text style={styles.sendError}>{sendError}</Text> : null}
       <SafeAreaView edges={['bottom']} style={styles.inputBar}>
         <View style={styles.inputRow}>
@@ -353,11 +343,8 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginBottom: 4,
   },
-  feeHint: {
-    fontSize: 13,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
+  warning: { marginHorizontal: 12, marginVertical: 6, padding: 12, gap: 12, borderRadius: 14, backgroundColor: '#FFF1DD' },
+  warningText: { color: '#7A4212', fontSize: 14, lineHeight: 21, fontWeight: '600' },
   soldNotice: {
     fontSize: fontSize.caption,
     color: colors.text,

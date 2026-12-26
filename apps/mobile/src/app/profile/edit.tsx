@@ -16,7 +16,7 @@ export default function ProfileEditScreen() {
     {
       field: 'child',
       label: '아이 출생 연월',
-      value: child ? `${child.year}년 ${child.month}월생 (${monthsOld(child)}개월)` : '',
+      value: child ? `${child.year}년 ${child.month}월생 (${monthsOld(child)}개월)` : '나중에 등록',
     },
     {
       field: 'neighborhood',

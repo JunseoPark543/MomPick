@@ -66,7 +66,6 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
   const [description, setDescription] = useState(() => initialDraft
     ? (isUsedInventoryEnabled ? [`${initialDraft.title} 판매합니다.`, initialDraft.appearance].filter(Boolean).join('\n') : draftDescription(initialDraft))
     : '');
-  const [safePay, setSafePay] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [missingDraft] = useState(Boolean(token && !initialDraft));
@@ -126,7 +125,7 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
           size: size.trim() || null,
           usage_period: usagePeriod.trim() || null,
           description: description.trim(),
-          safe_pay_available: safePay,
+          safe_pay_available: false,
           image_paths: uploaded,
           ...(isUsedInventoryEnabled ? { listing_brand: brand.trim() || null, listing_model: model.trim() || null } : {}),
           ...(ownedItemId ? { owned_item_id: ownedItemId } : {}),
@@ -141,7 +140,7 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
       const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
       if (!attemptedInsert || /^[0-9A-Z]{5}$/.test(code)) await deleteUsedImages(uploaded).catch(() => undefined);
       if (active.current) {
-        setErrorMessage(code === '23505' && ownedItemId ? '이미 판매글이 있어요. 내 육아용품에서 판매글을 확인해 주세요.' : '등록을 확인할 수 없어요. 내 거래 내역을 확인한 뒤 다시 시도해 주세요.');
+        setErrorMessage(code === 'P0022' ? '신고 검토로 거래 이용이 일시 제한됐어요.' : code === '23505' && ownedItemId ? '이미 판매글이 있어요. 내 육아용품에서 판매글을 확인해 주세요.' : '등록을 확인할 수 없어요. 내 거래 내역을 확인한 뒤 다시 시도해 주세요.');
         setSaving(false);
         submitting.current = false;
       }
@@ -256,8 +255,7 @@ function NewUsedItemForm({ token, initialDraft, linked }: { token?: string; init
 
       <View style={styles.section}>
         <Text style={styles.label}>거래 방식</Text>
-        <Text style={styles.hint}>만나서 하는 직거래는 항상 무료로 가능해요.</Text>
-        <CheckRow label="앱 안 안전결제도 받을게요" checked={safePay} onToggle={() => setSafePay((v) => !v)} />
+        <Text style={styles.hint}>수수료 없는 직거래만 가능해요. 사람이 많은 공공장소에서 물건을 확인한 뒤 거래해 주세요.</Text>
       </View>
 
       {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}

@@ -64,18 +64,19 @@ export default function HomeScreen() {
     }, [sigungu]),
   );
 
-  // 인기 글: 회원이면 같은 월령 동기 글, 비회원이면 동네 게시판 전체에서 좋아요 많은 순
+  // 출생 연월이 없으면 동네 게시판에서 인기 글을 보여준다.
   useFocusEffect(
     useCallback(() => {
       let query = supabase.from('posts').select(POST_COLUMNS);
       query = childBirthMonth ? query.eq('cohort_month', childBirthMonth) : query.eq('board', 'local');
+      if (!childBirthMonth && sigungu) query = query.eq('neighborhood.sigungu', sigungu);
       query
         .order('like_count', { ascending: false })
         .order('created_at', { ascending: false })
         .limit(5)
         .returns<Post[]>()
         .then(({ data }) => setPopular(data ?? []));
-    }, [childBirthMonth]),
+    }, [childBirthMonth, sigungu]),
   );
 
   return (

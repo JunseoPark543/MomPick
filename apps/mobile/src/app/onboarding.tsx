@@ -56,7 +56,7 @@ function OnboardingFlow() {
       </View>
 
       {step === 'nickname' && <NicknameStep onDone={() => goTo(1)} />}
-      {step === 'child' && <ChildStep onDone={() => goTo(2)} />}
+      {step === 'child' && <ChildStep onDone={() => goTo(2)} onSkip={() => goTo(2)} />}
       {step === 'neighborhood' && <NeighborhoodStep />}
     </SafeAreaView>
   );

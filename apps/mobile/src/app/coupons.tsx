@@ -20,7 +20,7 @@ export default function CouponsScreen() {
         const available: UserCoupon[] = [];
         const usedOrExpired: UserCoupon[] = [];
         for (const coupon of coupons) {
-          if (!coupon.used_at && new Date(coupon.expires_at).getTime() > now) available.push(coupon);
+          if (coupon.template.kind !== 'used_fee_percent' && !coupon.used_at && new Date(coupon.expires_at).getTime() > now) available.push(coupon);
           else usedOrExpired.push(coupon);
         }
         setUsable(available);
@@ -40,7 +40,7 @@ export default function CouponsScreen() {
         <CouponCard key={c.id} coupon={c} />
       ))}
 
-      {past.length > 0 ? <Text style={styles.section}>사용·만료</Text> : null}
+      {past.length > 0 ? <Text style={styles.section}>이전 쿠폰</Text> : null}
       {past.map((c) => (
         <CouponCard key={c.id} coupon={c} faded />
       ))}
@@ -57,7 +57,7 @@ function CouponCard({ coupon, faded = false }: { coupon: UserCoupon; faded?: boo
         <Text style={styles.benefit}>{couponBenefit(coupon)}</Text>
       </View>
       <View style={styles.info}>
-        <Text style={styles.kind}>{COUPON_KIND_LABELS[t.kind]}</Text>
+        <Text style={styles.kind}>{t.kind === 'used_fee_percent' ? '중고 직거래는 쿠폰 없이도 수수료가 없어요.' : COUPON_KIND_LABELS[t.kind]}</Text>
         <Text style={styles.name}>{t.name}</Text>
         <Text style={styles.meta}>
           {t.min_order > 0 ? `${formatNumber(t.min_order)}원 이상 · ` : ''}

@@ -81,9 +81,10 @@ export async function fetchFeed(feed: Feed, filter: FeedFilter, from: number, pa
     .returns<Post[]>();
 }
 
-export type ReportReason = 'spam' | 'abuse' | 'privacy' | 'misinfo' | 'other';
+export type ReportReason = 'fraud' | 'spam' | 'abuse' | 'privacy' | 'misinfo' | 'other';
 
 export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
+  fraud: '거래 사기·외부 결제 유도',
   spam: '스팸·광고',
   abuse: '욕설·비방·혐오',
   privacy: '개인정보 노출',

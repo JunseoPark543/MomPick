@@ -1,6 +1,7 @@
 "use client";
 
 import { REPORT_REASON_LABELS, REPORT_STATUS_LABELS, label } from "@mompick/shared";
+import TradeReview from "./TradeReview";
 import { useState } from "react";
 
 import { Badge, Button, Empty, ErrorText, Loading, PageTitle, Table, Td } from "@/components/ui";
@@ -34,7 +35,7 @@ function target(r: Report) {
   if (r.post) return { kind: "글", table: "posts" as const, id: r.post.id, text: r.post.title, hidden: r.post.is_hidden };
   if (r.comment) return { kind: "댓글", table: "comments" as const, id: r.comment.id, text: r.comment.body, hidden: r.comment.is_hidden };
   if (r.used_item) return { kind: "매물", table: "used_items" as const, id: r.used_item.id, text: r.used_item.title, hidden: r.used_item.is_hidden };
-  if (r.chat_room_id) return { kind: "채팅", table: null, id: r.chat_room_id, text: "채팅방 (내용은 대화 당사자와 관리자만)", hidden: false };
+  if (r.chat_room_id) return { kind: "채팅", table: null, id: r.chat_room_id, text: "채팅방 (처리 전 신고만 대화 일부 확인 가능)", hidden: false };
   return { kind: "삭제됨", table: null, id: "", text: "대상이 삭제되었어요", hidden: false };
 }
 
@@ -46,6 +47,26 @@ export default function ReportsPage() {
     q = filter === "pending" ? q.eq("status", "pending") : q.neq("status", "pending");
     return unwrap(await q.returns<Report[]>());
   }, [filter]);
+
+  const holds = useLoad(async () => unwrap(await supabase().rpc("active_trade_holds")));
+  const [releasing, setReleasing] = useState(false);
+
+  function refreshAll() {
+    reload();
+    holds.reload();
+  }
+
+  async function release(member: string, until: string) {
+    const note = window.prompt("제한을 해제하는 사유를 적어 주세요. 개인정보는 제외해 주세요.")?.trim();
+    if (!note || releasing) return;
+    if (note.length < 2 || note.length > 200) return setActionError("해제 사유를 2~200자로 입력해 주세요.");
+    setActionError("");
+    setReleasing(true);
+    const result = await supabase().rpc("release_trade_hold", { p_member: member, p_until: until, p_note: note });
+    setReleasing(false);
+    if (result.error) setActionError(result.error.message);
+    refreshAll();
+  }
 
   async function act(r: Report, status: "reviewed" | "dismissed", hidden?: boolean) {
     setActionError("");
@@ -64,7 +85,7 @@ export default function ReportsPage() {
     <>
       <PageTitle
         title="신고"
-        description="같은 대상을 여러 명이 신고하면 자동으로 숨겨져요. 확인 후 숨김을 유지하거나 풀어 주세요."
+        description="글·댓글·매물은 여러 명이 신고하면 가려져요. 거래 신고는 대화를 검토한 뒤 직접 조치해 주세요."
         right={
           <div className="flex gap-2">
             <Button variant={filter === "pending" ? "primary" : "secondary"} onClick={() => setFilter("pending")}>
@@ -76,7 +97,17 @@ export default function ReportsPage() {
           </div>
         }
       />
-      <ErrorText>{error || actionError}</ErrorText>
+      <ErrorText>{error || holds.error || actionError}</ErrorText>
+      {holds.data?.length ? <details className="mb-4 rounded-xl border border-line bg-white p-4">
+        <summary className="cursor-pointer font-semibold">거래 제한 중인 회원 {holds.data.length}명</summary>
+        {holds.data.map(h => <div key={h.member_id} className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
+          <div className="min-w-0 flex-1">
+            <b>{h.nickname || "회원"}</b> · {formatDateTime(h.expires_at)}까지
+            <p className="break-words text-sm text-muted">{h.note}</p>
+          </div>
+          <Button disabled={releasing} onClick={() => void release(h.member_id, h.expires_at)}>제한 해제</Button>
+        </div>)}
+      </details> : null}
       {loading && !data ? <Loading /> : null}
       {data && data.length === 0 ? <Empty>신고가 없어요.</Empty> : null}
       {data && data.length > 0 ? (
@@ -92,6 +123,7 @@ export default function ReportsPage() {
                     {t.hidden ? <Badge tone="red">숨김 중</Badge> : null}
                   </div>
                   <p className="mt-1 line-clamp-2 max-w-md">{t.text}</p>
+                  {(r.chat_room_id || r.used_item_id) && <TradeReview key={r.id + r.status} id={r.id} dismissed={r.status === "dismissed"} reload={refreshAll} />}
                 </Td>
                 <Td>
                   {label(REPORT_REASON_LABELS, r.reason)}

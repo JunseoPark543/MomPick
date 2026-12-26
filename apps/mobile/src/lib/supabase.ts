@@ -20,7 +20,9 @@ export const supabase = createClient<Database>(supabaseUrl, supabasePublishableK
     autoRefreshToken: true,
     // 페이지를 미리 만드는 단계(저장소 없음)에서는 로그인 정보를 저장하지 않는다
     persistSession: authStorage !== undefined,
-    detectSessionInUrl: false,
+    // 메일 링크는 로그인 화면에서만 가입을 시작한 브라우저의 확인 코드와 교환한다.
+    flowType: 'pkce',
+    detectSessionInUrl: typeof window !== 'undefined' && window.location.pathname === '/login',
   },
 });
 

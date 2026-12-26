@@ -21,7 +21,7 @@ export default function WritePostScreen() {
   const editingId = params.id ?? null;
   const { profile, childBirthMonth } = useProfile();
 
-  const [board, setBoard] = useState<Board>(params.board === 'cohort' ? 'cohort' : 'local');
+  const [board, setBoard] = useState<Board>(params.board === 'cohort' && childBirthMonth ? 'cohort' : 'local');
   const [category, setCategory] = useState<Category>('question');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -108,7 +108,7 @@ export default function WritePostScreen() {
               onChange={setBoard}
               options={[
                 { value: 'local', label: BOARD_LABELS.local },
-                { value: 'cohort', label: BOARD_LABELS.cohort },
+                ...(childBirthMonth ? [{ value: 'cohort' as const, label: BOARD_LABELS.cohort }] : []),
               ]}
             />
           </View>

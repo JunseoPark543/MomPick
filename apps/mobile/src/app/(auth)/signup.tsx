@@ -45,7 +45,10 @@ export default function SignupScreen() {
       email: email.trim(),
       password,
       // 서버에서 이 두 값이 true 여야 가입이 완료된다
-      options: { data: { adult_confirmed: true, terms_agreed: true } },
+      options: {
+        data: { adult_confirmed: true, terms_agreed: true },
+        emailRedirectTo: typeof window !== 'undefined' ? window.location.origin + '/login' : undefined,
+      },
     });
     setLoading(false);
 
@@ -55,7 +58,7 @@ export default function SignupScreen() {
     }
     // 이메일 확인이 켜져 있으면 바로 로그인되지 않는다
     if (!data.session) {
-      setInfoMessage('가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.');
+      setInfoMessage('가입 확인 메일을 확인해 주세요. 가입한 브라우저에서 링크를 열거나, 메일 확인 후 직접 로그인해 주세요.');
     }
     // 바로 로그인되면 자동으로 홈 화면으로 넘어간다
   }
@@ -67,6 +70,7 @@ export default function SignupScreen() {
         label="이메일"
         value={email}
         onChangeText={setEmail}
+        accessibilityLabel="이메일"
         placeholder="example@email.com"
         keyboardType="email-address"
         autoCapitalize="none"
@@ -77,6 +81,7 @@ export default function SignupScreen() {
         label="비밀번호"
         value={password}
         onChangeText={setPassword}
+        accessibilityLabel="비밀번호"
         placeholder={`${MIN_PASSWORD_LENGTH}자 이상`}
         secureTextEntry
         autoCapitalize="none"
@@ -87,6 +92,7 @@ export default function SignupScreen() {
         label="비밀번호 확인"
         value={passwordConfirm}
         onChangeText={setPasswordConfirm}
+        accessibilityLabel="비밀번호 확인"
         placeholder="한 번 더 입력"
         secureTextEntry
         autoCapitalize="none"
@@ -96,7 +102,7 @@ export default function SignupScreen() {
 
       <View style={styles.checks}>
         <CheckRow
-          label="만 19세 이상 보호자입니다"
+          label="만 19세 이상 성인 보호자입니다"
           checked={adultConfirmed}
           onToggle={() => setAdultConfirmed((v) => !v)}
         />
@@ -105,6 +111,9 @@ export default function SignupScreen() {
           checked={termsAgreed}
           onToggle={() => setTermsAgreed((v) => !v)}
         />
+        <Text style={{ color: colors.textMuted, fontSize: 14, lineHeight: 21 }}>
+          성인 여부는 가입자가 직접 확인해요. 이메일 확인은 메일 소유 여부만 확인하며 외부 본인확인은 아직 제공하지 않아요.
+        </Text>
         <View style={styles.legalLinks}>
           <Text style={styles.legalLink} onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'terms' } })}>
             이용약관 보기

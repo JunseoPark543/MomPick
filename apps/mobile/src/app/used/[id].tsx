@@ -74,6 +74,11 @@ function UsedItemDetail() {
     let roomId = existing.data?.id;
     if (!roomId) {
       const created = await supabase.from('chat_rooms').insert({ item_id: item.id }).select('id').single();
+      if (created.error?.code === 'P0022') {
+        setBusy(false);
+        await confirm('채팅을 시작할 수 없어요', '신고 검토로 이 거래의 채팅이 일시 제한됐어요.');
+        return;
+      }
       roomId = created.data?.id;
     }
     setBusy(false);
@@ -83,7 +88,9 @@ function UsedItemDetail() {
   async function changeStatus(status: 'selling' | 'reserved') {
     if (!item) return;
     const { error } = await supabase.from('used_items').update({ status }).eq('id', item.id);
-    if (!error) setItem({ ...item, status });
+    if (error?.code === 'P0022') {
+      await confirm('상태를 변경할 수 없어요', '신고 검토로 이 거래가 일시 제한됐어요.');
+    } else if (!error) setItem({ ...item, status });
   }
 
   async function handleDelete() {
@@ -147,7 +154,7 @@ function UsedItemDetail() {
             <Spec label="상태" value={CONDITION_LABELS[item.condition]} />
             {item.size ? <Spec label="사이즈" value={item.size} /> : null}
             {item.usage_period ? <Spec label="사용 기간" value={item.usage_period} /> : null}
-            <Spec label="거래 방식" value={item.safe_pay_available ? '직거래 · 안전결제' : '직거래만'} />
+            <Spec label="거래 방식" value="직거래만 · 수수료 없음" />
           </View>
 
           {item.description ? <Text style={styles.description}>{item.description}</Text> : null}
@@ -201,7 +208,6 @@ function UsedItemDetail() {
         <View style={styles.bottomInner}>
           <View style={styles.priceBox}>
             <Text style={styles.price}>{item.price === 0 ? '나눔 🧡' : formatWon(item.price)}</Text>
-            {item.safe_pay_available ? <Text style={styles.safePay}>안전결제 가능</Text> : null}
           </View>
           <View style={styles.cta}>
             {isMine ? (
@@ -368,11 +374,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '800',
     color: colors.text,
-  },
-  safePay: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#2A6FDB',
   },
   cta: {
     minWidth: 140,

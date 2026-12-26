@@ -100,7 +100,7 @@ function MemberView() {
             <Text style={styles.nickname}>{profile?.nickname}</Text>
             <Text style={styles.profileMeta}>
               {profile?.neighborhood?.sigungu} {profile?.neighborhood?.dong}
-              {months !== null ? ` · 아이 ${months}개월` : ''}
+              {months !== null ? ` · 아이 ${months}개월` : ' · 출생 연월 미등록'}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />

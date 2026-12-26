@@ -32,7 +32,10 @@ export default function SignupPage() {
       email: email.trim(),
       password,
       // 서버 가입 규칙(handle_new_user)이 이 두 값을 확인한다
-      options: { data: { adult_confirmed: true, terms_agreed: true } },
+      options: {
+        data: { adult_confirmed: true, terms_agreed: true },
+        emailRedirectTo: window.location.origin + "/login",
+      },
     });
     setLoading(false);
     if (signUpError) {

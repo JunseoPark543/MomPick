@@ -7,6 +7,11 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
   public: {
     Tables: {
       admin_actions: {
@@ -1706,6 +1711,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      active_trade_holds: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          expires_at: string
+          member_id: string
+          nickname: string
+          note: string
+        }[]
+      }
       apply_perk: { Args: { p_perk: string }; Returns: undefined }
       apply_seller: {
         Args: {
@@ -1838,6 +1852,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      manage_trade_hold: {
+        Args: { p_days: number; p_note: string; p_report_id: string }
+        Returns: undefined
+      }
       member_level: { Args: { uid: string }; Returns: number }
       member_metrics: { Args: { uid: string }; Returns: Json }
       place_order: {
@@ -1877,6 +1895,10 @@ export type Database = {
         Returns: undefined
       }
       refresh_my_level: { Args: Record<PropertyKey, never>; Returns: Json }
+      release_trade_hold: {
+        Args: { p_member: string; p_note: string; p_until: string }
+        Returns: undefined
+      }
       request_sterilization: {
         Args: {
           p_address: string
@@ -1937,6 +1959,15 @@ export type Database = {
           p_recipient_phone: string
         }
         Returns: string
+      }
+      trade_report_context: {
+        Args: { p_report_id: string }
+        Returns: {
+          excerpts: Json
+          held_until: string
+          nickname: string
+          reporter_count: number
+        }[]
       }
       use_coupon: {
         Args: {
