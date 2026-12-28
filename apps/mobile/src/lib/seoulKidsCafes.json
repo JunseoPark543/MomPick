@@ -1,0 +1,191 @@
+[
+    {
+        "name":  "영등포구 대림2동점",
+        "address":  "서울특별시 영등포구 시흥대로 625 상가 2층 (대림동, 영등포자이르네)",
+        "age":  "0~6세",
+        "phone":  "02-833-6077",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11560&q_currPage=1&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    },
+    {
+        "name":  "영등포구 신길4동점",
+        "address":  "서울특별시 영등포구 신길로40길 5 육아종합지원센터 3층 (신길동)",
+        "age":  "0~6세",
+        "phone":  "02-833-6077",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11560&q_currPage=1&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    },
+    {
+        "name":  "여의동점(영등포구 영어키즈카페)",
+        "address":  "서울특별시 영등포구 국제금융로 39 지하1층 (여의도동, 브라이튼 여의도)",
+        "age":  "0~6세",
+        "phone":  "02-780-6088",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11560&q_currPage=1&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    },
+    {
+        "name":  "관악구 난곡동점",
+        "address":  "서울특별시 관악구 난곡로24가길 53 2층 (신림동)",
+        "age":  "0~6세",
+        "phone":  "02-867-2846",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11620&q_currPage=1&q_fcltyId=&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5&q_searchVal=&q_sortName=&q_sortOrder=&q_useAge="
+    },
+    {
+        "name":  "관악구 보라매동점",
+        "address":  "서울특별시 관악구 봉천로23길 6 3층 (봉천동)",
+        "age":  "0~7세",
+        "phone":  "02-877-2834",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11620&q_currPage=1&q_fcltyId=&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5&q_searchVal=&q_sortName=&q_sortOrder=&q_useAge="
+    },
+    {
+        "name":  "관악구 은천동점",
+        "address":  "서울특별시 관악구 국회단지4길 32 3층 서울형키즈카페 관악구 은천동점 (봉천동)",
+        "age":  "0~2세",
+        "phone":  "02-875-2883",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11620&q_currPage=1&q_fcltyId=&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5&q_searchVal=&q_sortName=&q_sortOrder=&q_useAge="
+    },
+    {
+        "name":  "성동구 금호2·3가동점(금호 키즈카페)",
+        "address":  "서울특별시 성동구 무수막18길 1 금호2,3가동주민센터 4층 (금호동2가)",
+        "age":  "0~6세",
+        "phone":  "02-6952-6799",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11200&q_hiddenVal=1&q_svcClCode=1011"
+    },
+    {
+        "name":  "성동구 성수1가1동점(성수 키즈카페)",
+        "address":  "서울특별시 성동구 뚝섬로3길 18 성수1가1동주민센터 1층 (성수동1가)",
+        "age":  "0~6세",
+        "phone":  "02-461-3863",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11200&q_hiddenVal=1&q_svcClCode=1011"
+    },
+    {
+        "name":  "시립 공예마을점",
+        "address":  "서울특별시 종로구 율곡로3길 4 서울공예박물관 어린이박물관 (교육동 2~3층)",
+        "age":  "0~9세",
+        "phone":  "02-6450-7000",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do"
+    },
+    {
+        "name":  "시립 뚝섬자벌레점",
+        "address":  "서울특별시 광진구 강변북로 2202 2층 꿈틀나루 (자양동)",
+        "age":  "0~6세",
+        "phone":  "02-498-4445",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do"
+    },
+    {
+        "name":  "구로구 구로4동점",
+        "address":  "서울특별시 구로구 구로동로26길 54 서울형 키즈카페 (구로동)",
+        "age":  "0~3세",
+        "phone":  "070-8805-5678",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11530&q_hiddenVal=1&q_searchVal=&q_svcClCode=1011&q_useAge="
+    },
+    {
+        "name":  "성북구 보문동점",
+        "address":  "서울특별시 성북구 지봉로24길 26 부모아이지원센터 2층 (보문동5가)",
+        "age":  "0~6세",
+        "phone":  "02-2241-0779",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11290&q_currPage=1&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    },
+    {
+        "name":  "성북구 종암동점",
+        "address":  "서울특별시 성북구 종암로19길 60 성북함께어울림센터, 2층 (종암동)",
+        "age":  "0~3세",
+        "phone":  "02-2241-0796",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11290&q_currPage=1&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    },
+    {
+        "name":  "관악구 난향동점",
+        "address":  "서울특별시 관악구 난곡로9길 29-2 난향경로당 3층 (신림동)",
+        "age":  "2~6세",
+        "phone":  "02-867-2856",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11620&q_currPage=1&q_fcltyId=&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5&q_searchVal=&q_sortName=&q_sortOrder=&q_useAge="
+    },
+    {
+        "name":  "성북구 정릉3동점",
+        "address":  "서울특별시 성북구 솔샘로17길 8 정릉 벧엘교회1층 입구 (정릉동)",
+        "age":  "2~7세",
+        "phone":  "02-909-6482",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11290&q_currPage=1&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    },
+    {
+        "name":  "성북구 정릉2동점",
+        "address":  "서울특별시 성북구 북악산로1길 64 508커뮤니티센터, 1층 (정릉동)",
+        "age":  "2~4세",
+        "phone":  "02-2241-0793",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11290&q_currPage=1&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    },
+    {
+        "name":  "시립 보라매공원점",
+        "address":  "서울특별시 동작구 여의대방로20길 33 1층 (신대방동)",
+        "age":  "3~9세",
+        "phone":  "02-831-7220",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_currPage=2&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    },
+    {
+        "name":  "관악구 행운동점",
+        "address":  "서울특별시 관악구 행운1마길 29 2층 (봉천동)",
+        "age":  "3~7세",
+        "phone":  "02-2039-8574",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11620&q_currPage=1&q_fcltyId=&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5&q_searchVal=&q_sortName=&q_sortOrder=&q_useAge="
+    },
+    {
+        "name":  "시립 목동점",
+        "address":  "서울특별시 양천구 안양천로 1131 지식산업센터 2층 (목동)",
+        "age":  "3~12세",
+        "phone":  "02-2647-7507",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do"
+    },
+    {
+        "name":  "구로구 개봉1동점",
+        "address":  "서울특별시 구로구 경인로 318-15 2층 (개봉동)",
+        "age":  "3~5세",
+        "phone":  "02-2060-9909",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11530&q_hiddenVal=1&q_searchVal=&q_svcClCode=1011&q_useAge="
+    },
+    {
+        "name":  "구로구 신도림동점",
+        "address":  "서울특별시 구로구 경인로 688 신도림역 지상 2층 (신도림동)",
+        "age":  "3~6세",
+        "phone":  "070-8846-5678",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11530&q_hiddenVal=1&q_searchVal=&q_svcClCode=1011&q_useAge="
+    },
+    {
+        "name":  "성북구 벌집어린이공원점",
+        "address":  "서울특별시 성북구 월곡로7길 56-7 서울형 키즈카페 성북구 벌집어린이공원점 (종암동)",
+        "age":  "3~7세",
+        "phone":  "02-2241-0790",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11290&q_currPage=1&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    },
+    {
+        "name":  "시립 서울식물원점",
+        "address":  "서울특별시 강서구 마곡동로 161 4층(서울식물원 식물문화센터)",
+        "age":  "4~9세",
+        "phone":  "02-2658-7772",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_currPage=2&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    },
+    {
+        "name":  "시립 1호점",
+        "address":  "서울특별시 동작구 노량진로 10 서울가족플라자 지하2층 (대방동)",
+        "age":  "4~10세",
+        "phone":  "02-824-0614",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do"
+    },
+    {
+        "name":  "시립 노고산점",
+        "address":  "서울특별시 마포구 백범로 24 빌리브디에이블 3층 (노고산동)",
+        "age":  "4~12세",
+        "phone":  "02-711-1006",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do"
+    },
+    {
+        "name":  "구로구 천왕근린공원점",
+        "address":  "서울특별시 구로구 금오로 878 서울형 키즈카페 구로구 천왕근린공원점 (천왕동)",
+        "age":  "4~9세",
+        "phone":  "02-2617-8009",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_atdrcCode=11530&q_hiddenVal=1&q_searchVal=&q_svcClCode=1011&q_useAge="
+    },
+    {
+        "name":  "시립 서울가족플라자점",
+        "address":  "서울특별시 동작구 노량진로 10 1층 (대방동)",
+        "age":  "5~12세",
+        "phone":  "02-3280-0124",
+        "source":  "https://umppa.seoul.go.kr/icare/user/kidsCafe/BD_selectKidsCafeList.do?q_currPage=2&q_fcltyStle=2001&q_hiddenVal=1&q_rowPerPage=5"
+    }
+]

@@ -1,266 +1,108 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import CommerceComingSoon from '@/components/CommerceComingSoon';
-import DealTimer from '@/components/market/DealTimer';
-import ProductCard from '@/components/market/ProductCard';
 import TopBar from '@/components/TopBar';
-import { isCommercePreparing, isSterilizationEnabled } from '@/constants/launch';
-import { colors, fontSize } from '@/constants/theme';
-import { MARKET_CATEGORIES, PRODUCT_COLUMNS, type Product, type ProductCategory } from '@/lib/market';
-import { useRequireLogin } from '@/lib/requireLogin';
+import { colors } from '@/constants/theme';
+import type { Product } from '@/lib/market';
+import cafes from '@/lib/seoulKidsCafes.json';
 import { supabase } from '@/lib/supabase';
 
+type Food = Pick<Product, 'id' | 'name' | 'price' | 'description' | 'stock'>;
+const categories = ['키즈카페', '이유식'] as const;
+
 export default function MarketScreen() {
-  return isCommercePreparing ? <CommerceComingSoon section="market" /> : <MarketCatalog />;
-}
+  const [category, setCategory] = useState<typeof categories[number]>('키즈카페');
+  const [query, setQuery] = useState('');
+  const [foods, setFoods] = useState<Food[]>([]);
+  const [status, setStatus] = useState('상품을 불러오는 중이에요.');
+  const isCafe = category === '키즈카페';
 
-function MarketCatalog() {
-  const requireLogin = useRequireLogin();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [category, setCategory] = useState<ProductCategory | null>(null);
-  const [search, setSearch] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
+  useFocusEffect(useCallback(() => {
+    if (isCafe) return;
+    let active = true;
+    async function load() {
+      setStatus('상품을 불러오는 중이에요.');
+      const { data, error } = await supabase.from('products')
+        .select('id,name,price,description,stock')
+        .eq('category', 'babyfood').eq('is_active', true).order('sort_order');
+      if (!active) return;
+      setFoods(data ?? []);
+      setStatus(error ? '상품을 불러오지 못했어요. 잠시 후 다시 열어 주세요.' : '');
+    }
+    load();
+    return () => { active = false; };
+  }, [isCafe]));
 
-  const load = useCallback(async () => {
-    const { data } = await supabase
-      .from('products')
-      .select(PRODUCT_COLUMNS)
-      .order('sort_order')
-      .order('created_at', { ascending: false })
-      .returns<Product[]>();
-    setProducts(data ?? []);
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
-
-  const deals = products.filter((p) => p.is_deal);
-  const keyword = search.trim();
-  const listed = products.filter(
-    (p) => (!category || p.category === category) && (!keyword || p.name.includes(keyword)),
-  );
-  // 가장 먼저 끝나는 특가의 마감 시각
-  const dealEnds = deals
-    .map((p) => (p.deal_ends_at ? new Date(p.deal_ends_at).getTime() : Infinity))
-    .reduce((a, b) => Math.min(a, b), Infinity);
-
-  const rows: Product[][] = [];
-  for (let i = 0; i < listed.length; i += 2) rows.push(listed.slice(i, i + 2));
+  const matches = (value: string) => value.toLowerCase().includes(query.trim().toLowerCase());
+  const places = cafes.filter(c => matches(c.name + ' ' + c.address));
+  const items = foods.filter(f => matches(f.name));
 
   return (
-    <View style={styles.container}>
-      <TopBar>
-        <View style={styles.search}>
-          <Ionicons name="search" size={20} color={colors.textMuted} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="이유식, 기저귀, 물티슈 검색"
-            placeholderTextColor={colors.textMuted}
-            style={styles.searchInput}
-          />
-        </View>
-        <Pressable accessibilityLabel="주문 내역" onPress={() => requireLogin(() => router.push('/orders'))} hitSlop={8}>
-          <Ionicons name="receipt-outline" size={26} color={colors.text} />
-        </Pressable>
-      </TopBar>
-
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={async () => {
-              setRefreshing(true);
-              await load();
-              setRefreshing(false);
-            }}
-            tintColor={colors.primary}
-          />
-        }>
-        <View style={styles.categoryGrid}>
-          {MARKET_CATEGORIES.map((c) => {
-            if (c.value === 'sterilize' && !isSterilizationEnabled) return null;
-            const selected = c.value === category;
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <TopBar><Text style={[s.title, { fontSize: 24 }]}>마켓</Text></TopBar>
+      <View style={s.header}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {categories.map(label => {
+            const selected = category === label;
             return (
-              <Pressable
-                key={c.value}
-                style={styles.categoryItem}
-                onPress={() =>
-                  c.value === 'sterilize'
-                    ? requireLogin(() => router.push('/sterilize/new'))
-                    : setCategory(selected ? null : c.value)
-                }>
-                <View style={[styles.categoryIcon, selected && styles.categoryIconSelected]}>
-                  <Ionicons name={c.icon} size={26} color={selected ? '#FFFFFF' : colors.primary} />
-                </View>
-                <Text style={[styles.categoryLabel, selected && styles.categoryLabelSelected]}>{c.label}</Text>
+              <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected }}
+                onPress={() => { if (!selected) { setCategory(label); setQuery(''); } }}
+                style={[s.tab, selected && { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
+                <Ionicons name={label === '키즈카페' ? 'balloon-outline' : 'restaurant-outline'}
+                  size={23} color={selected ? colors.primary : colors.textMuted} />
+                <Text style={s.title}>{label}</Text>
               </Pressable>
             );
           })}
         </View>
-
-        {!category && !keyword ? (
-          <>
-            {isSterilizationEnabled && (
-              <Pressable style={styles.banner} onPress={() => requireLogin(() => router.push('/sterilize/new'))}>
-                <Text style={styles.bannerSmall}>맘픽 살균 서비스</Text>
-                <Text style={styles.bannerTitle}>유모차·카시트{'\n'}집 앞 수거 살균</Text>
-                <Text style={styles.bannerHint}>신청하기 →</Text>
+        <TextInput value={query} onChangeText={setQuery} style={s.input}
+          accessibilityLabel={category + ' 검색'} placeholder={isCafe ? '지점명 또는 동네 검색' : '이유식 상품명 검색'} />
+      </View>
+      <ScrollView key={category + query} contentContainerStyle={s.list} keyboardShouldPersistTaps="handled">
+        {isCafe ? <>
+          <Text style={s.title}>서울형 키즈카페 · {places.length}곳</Text>
+          <Text style={s.body}>서울시 공개 자료에서 일부 지점을 모았어요. 방문 전 지점별 이용 연령과 예약 가능 여부를 확인해 주세요.</Text>
+          {!places.length && <Text style={s.body}>검색한 지점이 없어요.</Text>}
+          {places.map(c => (
+            <View key={c.name} style={s.card}>
+              <Text style={s.title}>{c.name}</Text>
+              <Text style={s.age}>연나이 {c.age}</Text>
+              <Text style={s.body}>{c.address}</Text>
+              <Text style={s.body}>{c.phone}</Text>
+              <Pressable accessibilityRole="link" onPress={() => Linking.openURL(c.source)} style={s.link}>
+                <Text style={s.age}>서울시 예약 목록 보기 ↗</Text>
               </Pressable>
-            )}
-
-            {deals.length > 0 ? (
-              <>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>오늘의 특가</Text>
-                  {Number.isFinite(dealEnds) ? <DealTimer endsAt={dealEnds} /> : null}
-                </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dealList}>
-                  {deals.map((p) => (
-                    <ProductCard key={p.id} product={p} width={150} />
-                  ))}
-                </ScrollView>
-              </>
-            ) : null}
-          </>
-        ) : null}
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>
-            {category ? MARKET_CATEGORIES.find((c) => c.value === category)?.label : '전체 상품'}
-          </Text>
-        </View>
-        {rows.length === 0 ? <Text style={styles.empty}>상품이 없어요.</Text> : null}
-        <View style={styles.grid}>
-          {rows.map((row) => (
-            <View key={row[0].id} style={styles.gridRow}>
-              {row.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-              {row.length === 1 ? <View style={styles.gridFiller} /> : null}
             </View>
           ))}
-        </View>
+        </> : <>
+          <Text style={s.title}>이유식 둘러보기</Text>
+          <Text style={s.body}>주문과 결제는 준비 중이에요.</Text>
+          {status || !items.length ? (
+            <Text style={s.body}>{status || (foods.length ? '검색한 상품이 없어요.' : '아직 등록된 이유식이 없어요.')}</Text>
+          ) : items.map(f => (
+            <View key={f.id} style={s.card}>
+              <Text style={s.title}>{f.name}</Text>
+              {!!f.description && <Text style={s.body}>{f.description}</Text>}
+              <Text style={s.title}>{f.price.toLocaleString('ko-KR')}원{f.stock <= 0 ? ' · 품절' : ''}</Text>
+            </View>
+          ))}
+        </>}
       </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.surface,
-  },
-  search: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 44,
-    paddingHorizontal: 14,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: colors.primary,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    color: colors.text,
-  },
-  content: {
-    paddingBottom: 32,
-  },
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 8,
-    paddingVertical: 12,
-  },
-  categoryItem: {
-    width: '25%',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 8,
-  },
-  categoryIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  categoryIconSelected: {
-    backgroundColor: colors.primary,
-  },
-  categoryLabel: {
-    fontSize: fontSize.caption,
-    color: colors.text,
-  },
-  categoryLabelSelected: {
-    fontWeight: '800',
-    color: colors.primary,
-  },
-  banner: {
-    marginHorizontal: 16,
-    padding: 20,
-    borderRadius: 16,
-    backgroundColor: '#E5F4EA',
-    gap: 6,
-  },
-  bannerSmall: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#2F7A4F',
-  },
-  bannerTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.text,
-    lineHeight: 30,
-  },
-  bannerHint: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    marginTop: 24,
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  dealList: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  empty: {
-    fontSize: fontSize.body,
-    color: colors.textMuted,
-    paddingHorizontal: 16,
-  },
-  grid: {
-    paddingHorizontal: 16,
-    gap: 24,
-  },
-  gridRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  gridFiller: {
-    flex: 1,
-  },
+const s = StyleSheet.create({
+  header: { padding: 16, paddingTop: 6, gap: 14, backgroundColor: colors.surface },
+  tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    minHeight: 56, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
+  input: { fontSize: 16, color: colors.text, backgroundColor: colors.background, borderRadius: 14, padding: 14 },
+  list: { padding: 16, gap: 12, paddingBottom: 40 },
+  card: { backgroundColor: colors.surface, borderRadius: 18, padding: 18, gap: 8, borderWidth: 1, borderColor: colors.border },
+  title: { fontSize: 18, fontWeight: '700', color: colors.text },
+  body: { fontSize: 15, lineHeight: 22, color: '#675953' },
+  age: { color: '#AC3845', fontSize: 15, fontWeight: '600' },
+  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primarySoft },
 });

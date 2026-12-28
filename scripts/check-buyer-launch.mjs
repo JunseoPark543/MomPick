@@ -78,6 +78,8 @@ async function checkLaunch(browser) {
           return route.fulfill({ json: [] });
         case 'GET /storage/v1/object/public/used-images/' + uploaded:
           return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' });
+        case 'GET /rest/v1/products':
+          return route.fulfill({ json: [] });
         case 'GET /rest/v1/chat_rooms':
           return route.fulfill({ json: [{id:chat,seller_id:id,buyer_id:guide,buyer:{nickname:'시험 구매자'},item:{
             id:chat,title:'테스트 용품',price:12000,status:'selling',image_paths:[uploaded],safe_pay_available:true}}] });
@@ -155,7 +157,7 @@ async function checkLaunch(browser) {
   const tab = (name) => page.locator('a[role="tab"][href="/' + name + '"]').click();
   const checkHidden = async () => assert.doesNotMatch(
     await page.locator('body').innerText(),
-    /등급|Lv\.|씨앗 맘|싹트 맘|나무 맘|숲 맘|키즈카페|샘플박스|살균|수거 주소|주문·정기 구독 내역/,
+    /등급|Lv\.|씨앗 맘|싹트 맘|나무 맘|숲 맘|키즈카페 이용권|샘플박스|살균|수거 주소|주문·정기 구독 내역/,
     page.url(),
   );
   for (const [doc, title] of [['terms', '이용약관'], ['privacy', '개인정보처리방침']]) {
@@ -194,7 +196,12 @@ async function checkLaunch(browser) {
   await see('직접 등록하기');
   await checkHidden();
   await tab('market');
-  await see('마켓 준비 중이에요');
+  await see('영등포구 대림2동점');
+  await page.getByLabel('키즈카페 검색').fill('대림2동');
+  await see('서울형 키즈카페 · 1곳');
+  await page.getByText('이유식', { exact: true }).click();
+  await see('이유식 둘러보기');
+  await page.getByText('키즈카페', { exact: true }).click();
   await checkHidden();
   await tab('my');
   await page.getByLabel('이메일', { exact: true }).fill('qa@example.invalid');
@@ -225,7 +232,7 @@ async function checkLaunch(browser) {
   for (const route of ['/checkout', '/subscribe']) {
     await open(route);
     await page.waitForURL('**/market');
-    await see('마켓 준비 중이에요');
+    await see('영등포구 대림2동점');
   }
   const press = (text) => page.getByText(text, { exact: true }).first().click();
   await open(welcome);
@@ -326,7 +333,7 @@ async function checkLaunch(browser) {
 const browser = process.env.BUYER_WEBKIT === '1' ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
 try {
   await checkLaunch(browser);
-  console.log('사진·이력·거래 제한, 채팅 경고·신고·직거래, 제휴 QR·쿠폰 사용, 출생 연월 건너뛰기, 위치 거절·허용, 첫 질문·동기·나눔, 마이·쿠폰함, 등급·살균 숨김, 약관·개인정보 안내, 마켓 준비 중 및 직접 주소 이동 확인 완료');
+  console.log('사진·이력·거래 제한, 채팅 경고·신고·직거래, 제휴 QR·쿠폰 사용, 출생 연월 건너뛰기, 위치 거절·허용, 첫 질문·동기·나눔, 마이·쿠폰함, 등급·살균 숨김, 약관·개인정보 안내, 마켓 검색·분류 및 직접 주소 이동 확인 완료');
 } finally {
   await browser.close();
 }

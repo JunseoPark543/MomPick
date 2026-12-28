@@ -34,17 +34,6 @@ export type Product = {
 // 상품을 불러올 때 쓰는 칸: 상품 전체 + 업체 이름
 export const PRODUCT_COLUMNS = '*, seller:sellers(name)';
 
-export const MARKET_CATEGORIES: { value: ProductCategory | 'sterilize'; label: string; icon: IconName }[] = [
-  { value: 'babyfood', label: '이유식', icon: 'restaurant-outline' },
-  { value: 'snack', label: '간식', icon: 'ice-cream-outline' },
-  { value: 'diaper', label: '기저귀', icon: 'layers-outline' },
-  { value: 'wipes', label: '물티슈', icon: 'water-outline' },
-  { value: 'formula', label: '분유', icon: 'nutrition-outline' },
-  { value: 'bath', label: '목욕', icon: 'sparkles-outline' },
-  { value: 'toy', label: '장난감', icon: 'happy-outline' },
-  { value: 'sterilize', label: '살균 신청', icon: 'shield-checkmark-outline' },
-];
-
 export function discountRate(p: Pick<Product, 'price' | 'original_price'>): number {
   if (p.original_price <= 0) return 0;
   return Math.round((1 - p.price / p.original_price) * 100);
