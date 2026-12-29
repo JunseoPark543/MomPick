@@ -4,6 +4,9 @@ import type { Json, Tables } from './database.types';
 
 export type KidsCafe = Tables<'kids_cafes'>;
 
+// 입점 문의·잘못된 정보 신고를 받는 맘픽 운영팀 메일 (대표 페이지 제휴 문의와 같은 주소)
+export const KIDS_CAFE_CONTACT_EMAIL = 'mompik2026@gmail.com';
+
 export const KIDS_CAFE_PHOTO_BUCKET = 'kids-cafe-photos';
 export const KIDS_CAFE_DOCUMENT_BUCKET = 'kids-cafe-documents';
 export const KIDS_CAFE_MIN_PHOTOS = 3;
@@ -162,7 +165,32 @@ export function isKidsCafeOpen(
   return cafe.status === 'published' && inspectionOk && insuranceOk && sellerStatus === 'active';
 }
 
-export type KidsCafeStage = 'draft' | 'reviewing' | 'rejected' | 'approved' | 'published' | 'expired' | 'hidden' | 'suspended';
+export type KidsCafeContact = { manager_name: string; manager_phone: string; manager_email: string };
+
+// 제출 전에 비어 있는 필수 항목 (DB 의 submit_kids_cafe 와 같은 순서·같은 이름)
+export function missingKidsCafeItems(cafe: KidsCafe, contact: KidsCafeContact | null): string[] {
+  const hours = parseHours(cafe.opening_hours);
+  const checks: [boolean, string][] = [
+    [!cafe.summary, '한 줄 소개'],
+    [!cafe.neighborhood_code, '동네'],
+    [!cafe.address, '주소'],
+    [!cafe.phone, '업체 전화번호'],
+    [cafe.photos.length < KIDS_CAFE_MIN_PHOTOS, `사진(${KIDS_CAFE_MIN_PHOTOS}장 이상)`],
+    [cafe.min_months === null || cafe.max_months === null, '이용 월령'],
+    [parsePrices(cafe.prices).child === null, '아이 기본 요금'],
+    [cafe.base_minutes === null, '기본 이용 시간'],
+    [!WEEK_DAYS.some(({ key }) => hours.days[key]), '영업시간'],
+    [!cafe.guardian_rule, '보호자 동반 기준'],
+    [!cafe.parking_type, '주차'],
+    [!cafe.refund_info && !cafe.refund_url, '취소·환불 규정'],
+    [!cafe.owner_name, '대표자명'],
+    [!cafe.business_number, '사업자등록번호'],
+    [!contact?.manager_name || !contact.manager_phone || !contact.manager_email, '담당자 연락처'],
+  ];
+  return checks.filter(([missing]) => missing).map(([, name]) => name);
+}
+
+export type KidsCafeStage ='draft' | 'reviewing' | 'rejected' | 'approved' | 'published' | 'expired' | 'hidden' | 'suspended';
 
 // 업체 상태와 신청서 상태를 합쳐 지금 단계를 하나로 보여 준다
 export function kidsCafeStage(

@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "맘픽 판매자 센터",
-  description: "맘픽 입점업체 상품·주문 관리",
+  title: "맘픽 키즈카페 입점",
+  description: "맘픽에 키즈카페를 소개하는 입점 신청",
   robots: { index: false, follow: false },
 };
 

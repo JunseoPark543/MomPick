@@ -10,7 +10,7 @@ import { supabase } from "@/lib/supabase";
 
 const MIN_PASSWORD_LENGTH = 8;
 
-// 판매자 담당자 계정 가입 (맘픽 회원과 같은 계정 체계). 가입 후 입점 신청서를 쓴다.
+// 입점 담당자 계정 가입 (맘픽 회원과 같은 계정 체계). 가입 후 입점 신청서를 쓴다.
 export default function SignupPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -46,7 +46,7 @@ export default function SignupPage() {
       setInfo("가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.");
       return;
     }
-    router.replace("/");
+    router.replace("/my");
   }
 
   return (
@@ -54,7 +54,7 @@ export default function SignupPage() {
       <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-2xl border border-line bg-white p-8">
         <div className="mb-6 flex items-center gap-2">
           <Image src="/brand/logo-login.png" alt="맘픽" width={80} height={45} preload />
-          <span className="font-bold text-muted">판매자 회원가입</span>
+          <span className="font-bold text-muted">키즈카페 입점 회원가입</span>
         </div>
         <ErrorText>{error}</ErrorText>
         {info ? <p className="mb-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">{info}</p> : null}

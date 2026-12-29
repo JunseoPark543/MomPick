@@ -1,5 +1,16 @@
 # 배포·DB 작업 방법
 
+## 2026-12-29 키즈카페 입점 적용 순서
+
+판매자 웹(`seller.mompik.com`)이 새 키즈카페 표·함수·저장소를 쓴다. **DB를 먼저, 웹을 나중에** 올린다. 웹만 먼저 올라가면 가입한 업체의 신청 현황·신청서가 열리지 않는다. 아래 12-22 변경이 아직 운영에 없으면 그 순서를 먼저 따른다.
+
+1. `npm run db:status`로 운영에 없는 SQL을 확인한다. 사용자에게 알린 뒤 `npm run db:push`로 `20261229100000_kids_cafes.sql`을 적용한다 (업체 종류 칸 추가, 키즈카페 3개 표, 비공개 저장소 2개, 키즈카페 업체의 상품 등록 차단).
+2. `npx supabase db advisors --remote --type security`를 돌리고, `npm run db:types`로 손으로 더한 타입을 실제 타입으로 바꾼다.
+3. 그다음 GitHub `main`에 올려 판매자 웹을 배포한다. 기존 상품 판매 업체도 판매 메뉴 대신 입점 현황으로 이동한다 (`packages/shared/src/launch.ts`의 `isSellerCommerceEnabled`).
+4. 운영에서 시험 계정으로 신청서 시작→제출까지 확인하고, 시험 업체는 관리자 웹에서 반려하거나 지운다. 실제 업체 정보·가상 업체를 운영 DB에 넣지 않는다.
+
+**로컬 시험 방법 (2026-12-29)**: 운영 Supabase를 쓰지 않고 Docker로 `public.ecr.aws/supabase/postgres:17.11.0.019`를 `127.0.0.1`에만 열어 띄운 뒤, 같은 Docker 전용 네트워크에서 `gotrue`·`storage-api`·`postgrest` 컨테이너로 로그인·저장소·DB API 표를 만들고 이 PC 전용 포트에만 연결했다. 인스타그램 예약 2건(운영 함수 호출)은 복사본에서 빼고 마이그레이션 43개를 적용했다. 권한 시험은 `docker exec -i <컨테이너> psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/check-kids-cafes.sql`. 판매자 웹은 `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 시험 서버 값으로 덮어쓴 채 `npx next dev --port 3002 -H 127.0.0.1`로 실행했다. 시험 서버의 비밀번호·키는 임시 폴더에만 두고 Git에 넣지 않는다. 저장소 최상위에서 `supabase start`를 쓰지 않는 이유는 `docs/ULBEBE_AGENT_PLAN.md`에 있다.
+
 ## 2026-12-22 거래 보호·가입·지역 제휴 적용 순서
 
 이 변경은 로컬에 있다. GitHub main 푸시가 웹 네 곳의 실제 배포를 시작한다. 웹만 먼저 올리면 새 매물 칸과 함수가 없어 목록이나 신고가 열리지 않는다. DB만 먼저 올리면 이전 버전에서 사진 등록과 관리자 접근이 중단될 수 있다. 사용자가 배포를 요청할 때 아래 순서로 준비한다.

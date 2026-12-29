@@ -5,24 +5,27 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { isSellerCommerceEnabled } from "@mompick/shared";
+
 import ApplyForm from "@/components/ApplyForm";
 import { Button } from "@/components/ui";
 import { SellerContext, type CurrentSeller } from "@/lib/seller";
 import { supabase } from "@/lib/supabase";
 
 const MENU = [
-  { href: "/", label: "대시보드" },
+  { href: "/dashboard", label: "대시보드" },
   { href: "/products", label: "상품" },
   { href: "/orders", label: "주문·배송" },
   { href: "/subscriptions", label: "정기 구독" },
   { href: "/store", label: "업체 정보" },
 ] as const;
 
-type Membership = { role: "owner" | "staff"; seller: { id: string; name: string; status: string } | null };
+type Membership = { role: "owner" | "staff"; seller: { id: string; name: string; status: string; kind: string } | null };
 
 type View = { kind: "checking" } | { kind: "no-store" } | { kind: "store"; seller: CurrentSeller };
 
-// 판매자 화면의 문지기: 로그인 확인 → 업체 상태(신청 전/심사 중/반려/정지/활동)에 맞는 화면
+// 상품 판매 업체 화면의 문지기: 로그인 확인 → 업체 상태(신청 전/심사 중/반려/정지/활동)에 맞는 화면
+// 판매 메뉴를 숨긴 동안(isSellerCommerceEnabled)에는 키즈카페 입점 현황으로 보낸다
 export default function SellerShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -34,6 +37,11 @@ export default function SellerShell({ children }: { children: ReactNode }) {
     const sb = supabase();
     let cancelled = false;
 
+    if (!isSellerCommerceEnabled) {
+      router.replace("/my");
+      return;
+    }
+
     sb.auth.getSession().then(async ({ data }) => {
       if (cancelled) return;
       if (!data.session) {
@@ -42,16 +50,20 @@ export default function SellerShell({ children }: { children: ReactNode }) {
       }
       const { data: memberships } = await sb
         .from("seller_members")
-        .select("role, seller:sellers(id, name, status)")
+        .select("role, seller:sellers(id, name, status, kind)")
         .eq("user_id", data.session.user.id)
         .order("created_at", { ascending: false })
         .returns<Membership[]>();
       if (cancelled) return;
       setEmail(data.session.user.email ?? "");
       // 활동 중인 업체가 있으면 그 업체, 없으면 가장 최근 신청
-      const list = (memberships ?? []).filter((m) => m.seller);
+      const list = (memberships ?? []).filter((m) => m.seller?.kind === "goods");
       const pick = list.find((m) => m.seller?.status === "active") ?? list[0];
-      setView(pick?.seller ? { kind: "store", seller: { ...pick.seller, role: pick.role } } : { kind: "no-store" });
+      setView(
+        pick?.seller
+          ? { kind: "store", seller: { id: pick.seller.id, name: pick.seller.name, status: pick.seller.status, role: pick.role } }
+          : { kind: "no-store" },
+      );
     });
 
     const { data: sub } = sb.auth.onAuthStateChange((event) => {
@@ -124,7 +136,7 @@ export default function SellerShell({ children }: { children: ReactNode }) {
           </div>
           <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible">
             {MENU.map((item) => {
-              const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+              const active = pathname.startsWith(item.href);
               return (
                 <Link
                   key={item.href}

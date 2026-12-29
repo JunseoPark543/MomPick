@@ -25,7 +25,7 @@ export default function LoginPage() {
       setError("이메일 또는 비밀번호가 맞지 않아요.");
       return;
     }
-    router.replace("/");
+    router.replace("/my");
   }
 
   return (
@@ -33,7 +33,7 @@ export default function LoginPage() {
       <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-2xl border border-line bg-white p-8">
         <div className="mb-6 flex items-center gap-2">
           <Image src="/brand/logo-login.png" alt="맘픽" width={80} height={45} preload />
-          <span className="font-bold text-muted">판매자 센터</span>
+          <span className="font-bold text-muted">키즈카페 입점</span>
         </div>
         <ErrorText>{error}</ErrorText>
         <label className="mb-1 block text-sm font-semibold">이메일</label>
@@ -60,7 +60,7 @@ export default function LoginPage() {
         <p className="mt-4 text-center text-sm text-muted">
           처음이신가요?{" "}
           <Link href="/signup" className="font-semibold text-brand underline">
-            판매자 회원가입
+            입점 회원가입
           </Link>
         </p>
       </form>
