@@ -113,6 +113,8 @@ function RootNavigator() {
           <Stack.Screen name="used/[id]" options={{ ...detailHeader, title: '' }} />
           <Stack.Screen name="product/[id]" options={{ ...detailHeader, title: '' }} />
           <Stack.Screen name="market/kids-cafes" options={{ ...detailHeader, ...marketHeader, title: '키즈카페' }} />
+          <Stack.Screen name="market/partner-cafes" options={{ ...detailHeader, ...marketHeader, title: '맘픽 제휴 키즈카페' }} />
+          <Stack.Screen name="market/cafe/[id]" options={{ ...detailHeader, ...marketHeader, title: '' }} />
           <Stack.Screen name="market/babyfood" options={{ ...detailHeader, ...marketHeader, title: '이유식' }} />
           <Stack.Protected guard={areGradesVisible}>
             <Stack.Screen name="grades" options={{ ...detailHeader, title: '등급 안내' }} />

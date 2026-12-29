@@ -20,6 +20,7 @@
     { "source": "/post/:id", "destination": "/post/[id]" },
     { "source": "/used/:id", "destination": "/used/[id]" },
     { "source": "/product/:id", "destination": "/product/[id]" },
+    { "source": "/market/cafe/:id", "destination": "/market/cafe/[id]" },
     { "source": "/chat/:roomId", "destination": "/chat/[roomId]" },
     { "source": "/profile/:field", "destination": "/profile/[field]" },
     { "source": "/legal/:doc", "destination": "/legal/[doc]" }

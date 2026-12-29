@@ -6,10 +6,10 @@
 
 1. `npm run db:status`로 운영에 없는 SQL을 확인한다. 사용자에게 알린 뒤 `npm run db:push`로 `20261229100000_kids_cafes.sql`을 적용한다 (업체 종류 칸 추가, 키즈카페 3개 표, 비공개 저장소 2개, 키즈카페 업체의 상품 등록 차단).
 2. `npx supabase db advisors --remote --type security`를 돌리고, `npm run db:types`로 손으로 더한 타입을 실제 타입으로 바꾼다.
-3. 그다음 GitHub `main`에 올려 판매자·관리자 웹을 배포한다. 기존 상품 판매 업체도 판매 메뉴 대신 입점 현황으로 이동한다 (`packages/shared/src/launch.ts`의 `isSellerCommerceEnabled`).
+3. 그다음 GitHub `main`에 올려 판매자·관리자 웹을 배포한다. 구매자 웹은 표가 없으면 제휴 키즈카페 영역만 숨기므로 순서에 묶이지 않지만, 같은 푸시로 함께 올라간다. 기존 상품 판매 업체도 판매 메뉴 대신 입점 현황으로 이동한다 (`packages/shared/src/launch.ts`의 `isSellerCommerceEnabled`).
 4. 운영에서 시험 계정으로 신청서 시작→제출까지 확인하고, 관리자 웹 `키즈카페 입점`에서 보이는지 본 뒤 시험 업체는 보완 요청으로 돌려 두거나 지운다. 공개하지 않는다. 실제 업체 정보·가상 업체를 운영 DB에 넣지 않는다.
 
-**로컬 시험 방법 (2026-12-29)**: 운영 Supabase를 쓰지 않고 Docker로 `public.ecr.aws/supabase/postgres:17.11.0.019`를 `127.0.0.1`에만 열어 띄운 뒤, 같은 Docker 전용 네트워크에서 `gotrue`·`storage-api`·`postgrest` 컨테이너로 로그인·저장소·DB API 표를 만들고 이 PC 전용 포트에만 연결했다. 인스타그램 예약 2건(운영 함수 호출)은 복사본에서 빼고 마이그레이션 43개를 적용했다. 권한 시험은 `docker exec -i <컨테이너> psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/check-kids-cafes.sql`. 판매자 웹은 `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 시험 서버 값으로 덮어쓴 채 `npx next dev --port 3002 -H 127.0.0.1`로 실행했다. 관리자 웹은 같은 방법으로 `--port 3001`에 띄우고, 시험 관리자는 시험 로그인 서버 API로 가입·`admin_users` 등록·TOTP 등록까지 마친 뒤 6자리 코드를 계산해 2단계 로그인했다 (인스타그램 화면은 열지 않았다). 시험 서버의 비밀번호·키는 임시 폴더에만 두고 Git에 넣지 않는다. 저장소 최상위에서 `supabase start`를 쓰지 않는 이유는 `docs/ULBEBE_AGENT_PLAN.md`에 있다.
+**로컬 시험 방법 (2026-12-29)**: 운영 Supabase를 쓰지 않고 Docker로 `public.ecr.aws/supabase/postgres:17.11.0.019`를 `127.0.0.1`에만 열어 띄운 뒤, 같은 Docker 전용 네트워크에서 `gotrue`·`storage-api`·`postgrest` 컨테이너로 로그인·저장소·DB API 표를 만들고 이 PC 전용 포트에만 연결했다. 인스타그램 예약 2건(운영 함수 호출)은 복사본에서 빼고 마이그레이션 43개를 적용했다. 권한 시험은 `docker exec -i <컨테이너> psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/check-kids-cafes.sql`. 판매자 웹은 `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 시험 서버 값으로 덮어쓴 채 `npx next dev --port 3002 -H 127.0.0.1`로 실행했다. 관리자 웹은 같은 방법으로 `--port 3001`에 띄우고, 시험 관리자는 시험 로그인 서버 API로 가입·`admin_users` 등록·TOTP 등록까지 마친 뒤 6자리 코드를 계산해 2단계 로그인했다 (인스타그램 화면은 열지 않았다). 구매자 웹은 같은 두 값을 `EXPO_PUBLIC_SUPABASE_URL`·`EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`로 덮어써 `npx expo export -p web --output-dir <임시 폴더>`로 내보낸 뒤, 결과물에 운영 주소가 없는지 확인하고 `127.0.0.1`에만 연 정적 서버로 열었다. 예시 업체 3곳은 `scripts/local-kids-cafe-examples.mjs` (사용법은 파일 맨 위). 시험 서버의 비밀번호·키는 임시 폴더에만 두고 Git에 넣지 않는다. 저장소 최상위에서 `supabase start`를 쓰지 않는 이유는 `docs/ULBEBE_AGENT_PLAN.md`에 있다.
 
 ## 2026-12-22 거래 보호·가입·지역 제휴 적용 순서
 

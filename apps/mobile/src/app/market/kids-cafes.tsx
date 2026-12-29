@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import FilterChip from '@/components/market/FilterChip';
@@ -8,6 +8,7 @@ import KidsCafeRow from '@/components/market/KidsCafeRow';
 import RegionPicker from '@/components/RegionPicker';
 import { colors } from '@/constants/theme';
 import { byYoungest, cafeDistricts, fromBirth, isCityRun, kidsCafes, matchesCafe, type KidsCafe } from '@/lib/kidsCafes';
+import { fetchPartnerCafes } from '@/lib/partnerCafes';
 import { useProfile } from '@/lib/profile';
 
 const muted = '#6F645E';
@@ -25,6 +26,16 @@ export default function KidsCafesScreen() {
   const [picking, setPicking] = useState(false);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
+  const [partnerCount, setPartnerCount] = useState(0);
+
+  // 맘픽 제휴 키즈카페가 공개돼 있으면 위쪽에 바로가기를 보여 준다
+  useEffect(() => {
+    let active = true;
+    fetchPartnerCafes().then(({ cafes }) => active && setPartnerCount(cafes.length));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const list = kidsCafes
     .filter((c) => (!onlyBirth || fromBirth(c)) && (!onlyCity || isCityRun(c)) && (!district || c.district === district) && matchesCafe(c, query))
@@ -57,6 +68,15 @@ export default function KidsCafesScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <View>
+            {partnerCount ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push('/market/partner-cafes')}
+                style={({ pressed }) => [styles.partnerLink, pressed && styles.pressed]}>
+                <Text style={styles.partnerLabel}>맘픽 제휴 키즈카페 {partnerCount}곳 보기</Text>
+                <Ionicons name="chevron-forward" size={18} color="#AC3845" />
+              </Pressable>
+            ) : null}
             {searching ? (
               <TextInput
                 autoFocus
@@ -114,6 +134,26 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.surface,
+  },
+  partnerLink: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 4,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+  },
+  partnerLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#AC3845',
+  },
+  pressed: {
+    opacity: 0.8,
   },
   headerButton: {
     width: 44,

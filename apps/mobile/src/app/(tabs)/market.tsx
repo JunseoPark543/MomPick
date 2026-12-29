@@ -5,12 +5,14 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 
 import KeepWords from '@/components/market/KeepWords';
 import KidsCafeRow from '@/components/market/KidsCafeRow';
+import { PartnerCafeCard, PartnerCafeTile } from '@/components/market/PartnerCafeCard';
 import ProductCard from '@/components/market/ProductCard';
 import ProductGrid from '@/components/market/ProductGrid';
 import TopBar from '@/components/TopBar';
 import { colors } from '@/constants/theme';
 import { ageTone, byYoungest, fromBirth, kidsCafes, matchesCafe, openReservation, shortName, type KidsCafe } from '@/lib/kidsCafes';
 import { fetchBabyFoods, type Product } from '@/lib/market';
+import { fetchPartnerCafes, matchesPartnerCafe, type PartnerCafe } from '@/lib/partnerCafes';
 import { useProfile } from '@/lib/profile';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -19,13 +21,15 @@ const muted = '#6F645E';
 const birthCafes = kidsCafes.filter(fromBirth);
 const openBirthCafes = () => router.push({ pathname: '/market/kids-cafes', params: { from: 'birth' } });
 
-// 마켓 홈: 검색 / 카테고리 / 배너 / 0세부터 갈 수 있는 키즈카페 / 이유식
+// 마켓 홈: 검색 / 카테고리 / 배너 / 맘픽 제휴 키즈카페(공개된 곳이 있을 때) / 0세부터 갈 수 있는 키즈카페 / 이유식
 export default function MarketScreen() {
   const { profile } = useProfile();
   const neighborhood = profile?.neighborhood ?? null;
   const [query, setQuery] = useState('');
   const [foods, setFoods] = useState<Product[]>([]);
   const [foodState, setFoodState] = useState<'loading' | 'failed' | 'ready'>('loading');
+  const [partners, setPartners] = useState<PartnerCafe[]>([]);
+  const [partnerCovers, setPartnerCovers] = useState<Record<string, string>>({});
 
   useFocusEffect(
     useCallback(() => {
@@ -34,6 +38,12 @@ export default function MarketScreen() {
         if (!active) return;
         setFoods(list);
         setFoodState(failed ? 'failed' : 'ready');
+      });
+      // 제휴 키즈카페는 불러오지 못하면 영역을 숨긴다
+      fetchPartnerCafes().then(({ cafes, covers }) => {
+        if (!active) return;
+        setPartners(cafes);
+        setPartnerCovers(covers);
       });
       return () => {
         active = false;
@@ -86,13 +96,13 @@ export default function MarketScreen() {
         </View>
 
         {q ? (
-          <SearchResults query={q} foods={foods} />
+          <SearchResults query={q} foods={foods} partners={partners} partnerCovers={partnerCovers} />
         ) : (
           <>
             <View style={styles.tiles}>
               <CategoryTile
                 title="키즈카페"
-                caption={`서울형 ${kidsCafes.length}곳`}
+                caption={partners.length ? `제휴 ${partners.length} · 서울형 ${kidsCafes.length}곳` : `서울형 ${kidsCafes.length}곳`}
                 icon="balloon"
                 iconColor={colors.primary}
                 background="#FFEDE9"
@@ -127,6 +137,17 @@ export default function MarketScreen() {
               </View>
             </Pressable>
 
+            {partners.length ? (
+              <>
+                <SectionHeader title="맘픽 제휴 키즈카페" onMore={() => router.push('/market/partner-cafes')} />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
+                  {partners.map((c) => (
+                    <PartnerCafeTile key={c.id} cafe={c} cover={partnerCovers[c.photos[0]]} />
+                  ))}
+                </ScrollView>
+              </>
+            ) : null}
+
             <SectionHeader title="0세부터 갈 수 있는 키즈카페" onMore={openBirthCafes} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
               {featured.map((c) => (
@@ -152,7 +173,7 @@ export default function MarketScreen() {
 
             <View style={styles.divider} />
             <Text style={styles.note}>
-              키즈카페 정보는 서울시 공개 자료를 모은 것이에요. 이용 연령과 예약은 방문 전에 서울시 예약 사이트에서 확인해 주세요.
+              서울형 키즈카페 정보는 서울시 공개 자료를 모은 것이에요. 이용 연령과 예약은 방문 전에 서울시 예약 사이트에서 확인해 주세요.
             </Text>
           </>
         )}
@@ -161,15 +182,26 @@ export default function MarketScreen() {
   );
 }
 
-function SearchResults({ query, foods }: { query: string; foods: Product[] }) {
+type SearchProps = { query: string; foods: Product[]; partners: PartnerCafe[]; partnerCovers: Record<string, string> };
+
+function SearchResults({ query, foods, partners, partnerCovers }: SearchProps) {
+  const partnerHits = partners.filter((c) => matchesPartnerCafe(c, query));
   const cafes = kidsCafes.filter((c) => matchesCafe(c, query)).sort(byYoungest);
   const items = foods.filter((f) => f.name.includes(query));
-  if (!cafes.length && !items.length) return <Text style={styles.empty}>검색한 결과가 없어요.</Text>;
+  if (!partnerHits.length && !cafes.length && !items.length) return <Text style={styles.empty}>검색한 결과가 없어요.</Text>;
   return (
     <>
+      {partnerHits.length ? (
+        <>
+          <Text style={styles.resultTitle}>맘픽 제휴 키즈카페 {partnerHits.length}곳</Text>
+          {partnerHits.map((c) => (
+            <PartnerCafeCard key={c.id} cafe={c} cover={partnerCovers[c.photos[0]]} />
+          ))}
+        </>
+      ) : null}
       {cafes.length ? (
         <>
-          <Text style={styles.resultTitle}>키즈카페 {cafes.length}곳</Text>
+          <Text style={styles.resultTitle}>서울형 키즈카페 {cafes.length}곳</Text>
           {cafes.map((c) => (
             <KidsCafeRow key={c.name} cafe={c} />
           ))}
