@@ -114,6 +114,11 @@ export function seoulDayKey(now = new Date()): DayKey {
   return WEEK_DAYS[(index + 6) % 7].key;
 }
 
+// 두 날짜(YYYY-MM-DD) 사이의 날 수. to 가 지났으면 음수
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / (24 * 60 * 60 * 1000));
+}
+
 // 혜택 기간이 끝났거나 아직 시작 전이면 숨긴다
 export function isBenefitActive(benefit: Benefit | null, today = seoulToday()): benefit is Benefit {
   if (!benefit) return false;
@@ -188,6 +193,20 @@ export function missingKidsCafeItems(cafe: KidsCafe, contact: KidsCafeContact | 
     [!contact?.manager_name || !contact.manager_phone || !contact.manager_email, '담당자 연락처'],
   ];
   return checks.filter(([missing]) => missing).map(([, name]) => name);
+}
+
+// 만료일을 공개 조건에 쓰는 서류
+export const KIDS_CAFE_EXPIRY_DOCUMENTS: readonly string[] = ['inspection_certificate', 'insurance_policy'];
+// 안전검사·보험 만료 며칠 전부터 새 서류를 요청하는지, 요금·영업시간을 며칠마다 다시 확인하는지 (운영 규칙)
+export const KIDS_CAFE_EXPIRY_NOTICE_DAYS = 30;
+export const KIDS_CAFE_RECHECK_DAYS = 90;
+
+// 입점 확정 후 내야 하는 서류 (놀이시설·음식 판매 여부에 따라)
+export function requiredKidsCafeDocuments(cafe: Pick<KidsCafe, 'play_facilities' | 'food_info'>): string[] {
+  const kinds = ['business_registration', 'business_report', 'insurance_policy'];
+  if (cafe.play_facilities.length) kinds.splice(2, 0, 'inspection_certificate');
+  if (cafe.food_info) kinds.push('food_permit');
+  return kinds;
 }
 
 export type KidsCafeStage ='draft' | 'reviewing' | 'rejected' | 'approved' | 'published' | 'expired' | 'hidden' | 'suspended';

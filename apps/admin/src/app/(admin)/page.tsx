@@ -1,17 +1,19 @@
 "use client";
 
-import { isSterilizationEnabled } from "@mompick/shared";
+import { isSterilizationEnabled, seoulToday } from "@mompick/shared";
 import Link from "next/link";
 
 import WebActivity from "@/components/WebActivity";
 import { Card, ErrorText, Loading, PageTitle } from "@/components/ui";
 import { startOfTodayKst } from "@/lib/format";
+import { CAFE_ROW_COLUMNS, cafeTodo, type CafeRow } from "@/lib/kidsCafe";
 import { supabase } from "@/lib/supabase";
-import { useLoad } from "@/lib/useLoad";
+import { unwrap, useLoad } from "@/lib/useLoad";
 
 type Counts = {
   pendingReports: number;
   pendingSellers: number;
+  kidsCafeTodos: number;
   requestedSterilization: number | null;
   todayOrders: number;
   hiddenPosts: number;
@@ -29,21 +31,26 @@ export default function DashboardPage() {
   const { data, error, loading } = useLoad<Counts>(async () => {
     const sb = supabase();
     const head = { count: "exact" as const, head: true };
-    const [pendingReports, pendingSellers, requestedSterilization, todayOrders, hiddenPosts, members] = await Promise.all([
+    const [pendingReports, pendingSellers, kidsCafes, requestedSterilization, todayOrders, hiddenPosts, members] = await Promise.all([
       count(sb.from("reports").select("id", head).eq("status", "pending")),
-      count(sb.from("sellers").select("id", head).eq("status", "pending")),
+      count(sb.from("sellers").select("id", head).eq("status", "pending").eq("kind", "goods")),
+      sb.from("kids_cafes").select(CAFE_ROW_COLUMNS).neq("status", "draft").returns<CafeRow[]>().then(unwrap),
       isSterilizationEnabled ? count(sb.from("sterilization_requests").select("id", head).eq("status", "requested")) : null,
       count(sb.from("orders").select("id", head).gte("created_at", startOfTodayKst())),
       count(sb.from("posts").select("id", head).eq("is_hidden", true)),
       count(sb.from("profiles").select("id", head)),
     ]);
-    return { pendingReports, pendingSellers, requestedSterilization, todayOrders, hiddenPosts, members };
+    // 키즈카페: 운영팀이 지금 할 일이나 곧 챙길 일(만료 임박·재확인)이 있는 곳
+    const today = seoulToday();
+    const kidsCafeTodos = kidsCafes.filter((row) => ["action", "warn"].includes(cafeTodo(row, today).level)).length;
+    return { pendingReports, pendingSellers, kidsCafeTodos, requestedSterilization, todayOrders, hiddenPosts, members };
   });
 
   const tiles = data
     ? [
         { label: "처리 전 신고", value: data.pendingReports, href: "/reports", urgent: data.pendingReports > 0 },
-        { label: "입점 심사 대기", value: data.pendingSellers, href: "/sellers", urgent: data.pendingSellers > 0 },
+        { label: "키즈카페 입점 할 일", value: data.kidsCafeTodos, href: "/kids-cafes", urgent: data.kidsCafeTodos > 0 },
+        { label: "상품 업체 심사 대기", value: data.pendingSellers, href: "/sellers", urgent: data.pendingSellers > 0 },
         ...(data.requestedSterilization === null ? [] : [
           { label: "살균 신청 (수거 전)", value: data.requestedSterilization, href: "/sterilization", urgent: data.requestedSterilization > 0 },
         ]),

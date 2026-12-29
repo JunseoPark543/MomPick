@@ -1,6 +1,12 @@
 "use client";
 
-import { KIDS_CAFE_DOCUMENT_BUCKET, KIDS_CAFE_DOCUMENT_LABELS, type KidsCafe } from "@mompick/shared";
+import {
+  KIDS_CAFE_DOCUMENT_BUCKET,
+  KIDS_CAFE_DOCUMENT_LABELS,
+  KIDS_CAFE_EXPIRY_DOCUMENTS,
+  requiredKidsCafeDocuments,
+  type KidsCafe,
+} from "@mompick/shared";
 import { useState, type FormEvent } from "react";
 
 import { Field, TextInput } from "@/components/fields";
@@ -12,16 +18,6 @@ type Doc = { id: string; kind: string; file_name: string; expires_on: string | n
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const TYPES: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-// 만료일을 공개 조건에 쓰는 서류
-const NEEDS_EXPIRY = new Set(["inspection_certificate", "insurance_policy"]);
-
-// 이 업체가 내야 하는 서류 (놀이시설·음식 판매 여부에 따라)
-function requiredKinds(cafe: KidsCafe): string[] {
-  const kinds = ["business_registration", "business_report", "insurance_policy"];
-  if (cafe.play_facilities.length) kinds.splice(2, 0, "inspection_certificate");
-  if (cafe.food_info) kinds.push("food_permit");
-  return kinds;
-}
 
 // 입점 확정 후 서류: 비공개 저장소에 올리고, 운영팀이 신청 내용과 대조한다
 export default function DocumentsSection({ cafe }: { cafe: KidsCafe }) {
@@ -41,7 +37,7 @@ export default function DocumentsSection({ cafe }: { cafe: KidsCafe }) {
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
 
-  const required = requiredKinds(cafe);
+  const required = requiredKidsCafeDocuments(cafe);
   const submitted = new Set((docs ?? []).map((d) => d.kind));
 
   async function upload(e: FormEvent) {
@@ -51,7 +47,7 @@ export default function DocumentsSection({ cafe }: { cafe: KidsCafe }) {
     const ext = TYPES[file.type];
     if (!ext) return setError("PDF 또는 사진(JPG·PNG·WEBP) 파일만 올릴 수 있어요.");
     if (file.size > MAX_BYTES) return setError("파일은 10MB까지 올릴 수 있어요.");
-    if (NEEDS_EXPIRY.has(kind) && !expiresOn) return setError("만료일을 적어 주세요.");
+    if (KIDS_CAFE_EXPIRY_DOCUMENTS.includes(kind) && !expiresOn) return setError("만료일을 적어 주세요.");
 
     setUploading(true);
     const sb = supabase();
@@ -150,7 +146,7 @@ export default function DocumentsSection({ cafe }: { cafe: KidsCafe }) {
             ))}
           </select>
         </Field>
-        {NEEDS_EXPIRY.has(kind) ? (
+        {KIDS_CAFE_EXPIRY_DOCUMENTS.includes(kind) ? (
           <Field label="만료일" hint="서류에 적힌 유효기간 마지막 날이에요. 만료 한 달 전에 새 서류를 요청드려요.">
             <TextInput type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} required />
           </Field>

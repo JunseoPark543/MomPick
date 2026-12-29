@@ -27,12 +27,13 @@ const STATUS_TONE: Record<string, Tone> = { pending: "yellow", active: "green", 
 
 type Filter = "pending" | "all";
 
-// 입점업체: 신청 승인·반려, 정지·재개
+// 상품 판매 업체: 신청 승인·반려, 정지·재개 (키즈카페는 /kids-cafes)
 export default function SellersPage() {
   const [filter, setFilter] = useState<Filter>("pending");
   const [actionError, setActionError] = useState("");
   const { data, error, loading, reload } = useLoad<Seller[]>(async () => {
-    let q = supabase().from("sellers").select(COLUMNS).order("created_at", { ascending: false });
+    // 키즈카페 업체는 키즈카페 입점 메뉴에서 관리한다
+    let q = supabase().from("sellers").select(COLUMNS).eq("kind", "goods").order("created_at", { ascending: false });
     if (filter === "pending") q = q.eq("status", "pending");
     return unwrap(await q.returns<Seller[]>());
   }, [filter]);
@@ -48,8 +49,8 @@ export default function SellersPage() {
   return (
     <>
       <PageTitle
-        title="입점업체"
-        description="승인된 업체만 상품을 등록할 수 있어요. 정지하면 그 업체 상품이 앱에서 사라지고 주문도 막혀요."
+        title="상품 업체"
+        description="상품을 파는 입점업체예요. 승인된 업체만 상품을 등록할 수 있어요. 정지하면 그 업체 상품이 앱에서 사라지고 주문도 막혀요. 키즈카페는 키즈카페 입점 메뉴에서 관리해요."
         right={
           <div className="flex gap-2">
             <Button variant={filter === "pending" ? "primary" : "secondary"} onClick={() => setFilter("pending")}>
