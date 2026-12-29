@@ -79,7 +79,12 @@ async function checkLaunch(browser) {
         case 'GET /storage/v1/object/public/used-images/' + uploaded:
           return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' });
         case 'GET /rest/v1/products':
-          return route.fulfill({ json: [] });
+          assert.equal(url.searchParams.get('category'), 'eq.babyfood');
+          return route.fulfill({ json: [{
+            id:'40000000-0000-4000-8000-000000000001', name:'시험 소고기 이유식', description:'', category:'babyfood',
+            seller_id:guide, seller:{name:'시험 업체'}, price:9000, original_price:10000, image_url:null,
+            icon:'nutrition-outline', tint:'#FFF3DE', rating:4.8, review_count:12, delivery_label:'무료배송', stock:0,
+            is_deal:false, deal_opens_at:null, deal_ends_at:null, early_access:false, subscribable:false }] });
         case 'GET /rest/v1/chat_rooms':
           return route.fulfill({ json: [{id:chat,seller_id:id,buyer_id:guide,buyer:{nickname:'시험 구매자'},item:{
             id:chat,title:'테스트 용품',price:12000,status:'selling',image_paths:[uploaded],safe_pay_available:true}}] });
@@ -153,7 +158,8 @@ async function checkLaunch(browser) {
   page.setDefaultTimeout(10000);
   page.on('pageerror', (error) => problems.push(error.message));
   const open = (route) => page.goto(origin + route);
-  const see = (text) => page.getByText(text, { exact: true }).first().waitFor();
+  // 쌓인 화면 뒤에 숨은 같은 글자는 건너뛴다 (마켓 홈 → 목록)
+  const see = (text) => page.getByText(text, { exact: true }).filter({ visible: true }).first().waitFor();
   const tab = (name) => page.locator('a[role="tab"][href="/' + name + '"]').click();
   const checkHidden = async () => assert.doesNotMatch(
     await page.locator('body').innerText(),
@@ -196,13 +202,36 @@ async function checkLaunch(browser) {
   await see('직접 등록하기');
   await checkHidden();
   await tab('market');
+  await see('서울형 키즈카페');
+  await see('은천동점');
+  await see('시험 소고기 이유식');
+  await page.getByLabel('마켓 검색').fill('대림2동');
+  await see('키즈카페 1곳');
   await see('영등포구 대림2동점');
-  await page.getByLabel('키즈카페 검색').fill('대림2동');
-  await see('서울형 키즈카페 · 1곳');
-  await page.getByText('이유식', { exact: true }).click();
-  await see('이유식 둘러보기');
-  await page.getByText('키즈카페', { exact: true }).click();
+  await page.getByLabel('마켓 검색').fill('');
+  await page.getByLabel('키즈카페, 서울형 27곳').click();
+  await page.waitForURL('**/market/kids-cafes');
+  await see('관악구 은천동점');
+  await page.getByText('시립', { exact: true }).click();
+  await see('시립 보라매공원점');
+  await page.getByText('관악구 은천동점', { exact: true }).waitFor({ state: 'detached' });
+  await page.getByLabel('지역 고르기, 지금 서울 전체').click();
+  await page.getByText('강서구', { exact: true }).click();
+  await see('시립 서울식물원점');
+  await page.getByText('시립 보라매공원점', { exact: true }).waitFor({ state: 'detached' });
   await checkHidden();
+  await page.goBack();
+  await page.waitForURL('**/market');
+  await page.getByLabel('이유식, 주문 준비 중').click();
+  await page.waitForURL('**/market/babyfood');
+  await see('시험 업체');
+  await see('10%');
+  await see('품절');
+  await page.getByText('품절 제외', { exact: true }).click();
+  await see('조건에 맞는 상품이 없어요.');
+  await checkHidden();
+  await page.goBack();
+  await page.waitForURL('**/market');
   await tab('my');
   await page.getByLabel('이메일', { exact: true }).fill('qa@example.invalid');
   await page.getByLabel('비밀번호', { exact: true }).fill('local-test');
@@ -232,7 +261,7 @@ async function checkLaunch(browser) {
   for (const route of ['/checkout', '/subscribe']) {
     await open(route);
     await page.waitForURL('**/market');
-    await see('영등포구 대림2동점');
+    await see('서울형 키즈카페');
   }
   const press = (text) => page.getByText(text, { exact: true }).first().click();
   await open(welcome);

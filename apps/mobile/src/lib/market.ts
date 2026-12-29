@@ -2,6 +2,7 @@ import type Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 
 import type { AppSettings } from '@/lib/settings';
+import { supabase } from '@/lib/supabase';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -33,6 +34,18 @@ export type Product = {
 
 // 상품을 불러올 때 쓰는 칸: 상품 전체 + 업체 이름
 export const PRODUCT_COLUMNS = '*, seller:sellers(name)';
+
+// 마켓 이유식: 판매 중인 상품을 추천순(sort_order)으로
+export async function fetchBabyFoods() {
+  const { data, error } = await supabase
+    .from('products')
+    .select(PRODUCT_COLUMNS)
+    .eq('category', 'babyfood')
+    .eq('is_active', true)
+    .order('sort_order')
+    .returns<Product[]>();
+  return { foods: data ?? [], failed: !!error };
+}
 
 export function discountRate(p: Pick<Product, 'price' | 'original_price'>): number {
   if (p.original_price <= 0) return 0;

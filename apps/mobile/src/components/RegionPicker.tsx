@@ -11,6 +11,8 @@ type Props = {
   // 지금 고른 구 (null 이면 서울 전체)
   value: string | null;
   mySigungu: string | null;
+  // 고를 수 있는 구. 없으면 동네 목록 전체에서 불러온다
+  sigunguList?: string[];
   onSelect: (sigungu: string | null) => void;
   onClose: () => void;
 };
@@ -26,17 +28,17 @@ async function loadSigunguList(): Promise<string[]> {
 }
 
 // 아래에서 올라오는 지역 고르기 창
-export default function RegionPicker({ visible, value, mySigungu, onSelect, onClose }: Props) {
+export default function RegionPicker({ visible, value, mySigungu, sigunguList, onSelect, onClose }: Props) {
   const [list, setList] = useState<string[]>(cachedSigungu ?? []);
 
   useEffect(() => {
-    if (visible) loadSigunguList().then(setList);
-  }, [visible]);
+    if (visible && !sigunguList) loadSigunguList().then(setList);
+  }, [visible, sigunguList]);
 
   const options: { key: string; sigungu: string | null; label: string }[] = [
     ...(mySigungu ? [{ key: 'mine', sigungu: mySigungu, label: `내 동네 (${mySigungu})` }] : []),
     { key: 'all', sigungu: null, label: '서울 전체' },
-    ...list.filter((s) => s !== mySigungu).map((s) => ({ key: s, sigungu: s, label: s })),
+    ...(sigunguList ?? list).filter((s) => s !== mySigungu).map((s) => ({ key: s, sigungu: s, label: s })),
   ];
 
   return (

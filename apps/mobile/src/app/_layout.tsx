@@ -112,6 +112,8 @@ function RootNavigator() {
           <Stack.Screen name="post/[id]" options={{ ...detailHeader, title: '' }} />
           <Stack.Screen name="used/[id]" options={{ ...detailHeader, title: '' }} />
           <Stack.Screen name="product/[id]" options={{ ...detailHeader, title: '' }} />
+          <Stack.Screen name="market/kids-cafes" options={{ ...detailHeader, ...marketHeader, title: '키즈카페' }} />
+          <Stack.Screen name="market/babyfood" options={{ ...detailHeader, ...marketHeader, title: '이유식' }} />
           <Stack.Protected guard={areGradesVisible}>
             <Stack.Screen name="grades" options={{ ...detailHeader, title: '등급 안내' }} />
           </Stack.Protected>
@@ -167,6 +169,11 @@ const detailHeader = {
   headerTintColor: colors.text,
   headerShadowVisible: false,
   headerBackButtonDisplayMode: 'minimal' as const,
+};
+
+// 마켓 목록은 흰 바탕이라 제목줄도 흰색으로 맞춘다
+const marketHeader = {
+  headerStyle: { backgroundColor: colors.surface },
 };
 
 const styles = StyleSheet.create({

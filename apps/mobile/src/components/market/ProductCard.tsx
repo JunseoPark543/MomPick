@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import ProductThumb from '@/components/ProductThumb';
-import { areGradesVisible } from '@/constants/launch';
+import { areGradesVisible, isCommercePreparing } from '@/constants/launch';
 import { colors } from '@/constants/theme';
 import { formatNumber, formatWon } from '@/lib/format';
 import { discountRate, type Product } from '@/lib/market';
@@ -13,10 +13,12 @@ type Props = {
   width?: number;
 };
 
-// 마켓 상품 카드: 사진 / 이름 / 원래 가격 / 할인율+가격 / 배송 / 별점
+// 마켓 상품 카드: 사진 / 업체 / 이름 / 원래 가격 / 할인율+가격 / 배송 / 별점
+// 주문을 준비하는 동안에는 상세로 가지 않고 둘러보기만 한다
 export default function ProductCard({ product, width }: Props) {
   return (
     <Pressable
+      disabled={isCommercePreparing}
       onPress={() => router.push({ pathname: '/product/[id]', params: { id: product.id } })}
       // 가로 목록에서는 고정 너비, 격자에서는 남은 칸을 나눠 쓴다
       // (웹은 flex: 0 을 '너비 0부터 시작'으로 해석하므로 둘을 섞지 않는다)
@@ -28,8 +30,14 @@ export default function ProductCard({ product, width }: Props) {
             <Text style={styles.earlyText}>나무 맘 먼저</Text>
           </View>
         ) : null}
+        {product.stock <= 0 ? (
+          <View style={styles.soldOut}>
+            <Text style={styles.soldOutText}>품절</Text>
+          </View>
+        ) : null}
       </View>
 
+      {product.seller ? <Text style={styles.seller} numberOfLines={1}>{product.seller.name}</Text> : null}
       <Text style={styles.name} numberOfLines={2}>
         {product.name}
       </Text>
@@ -89,11 +97,27 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+  soldOut: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: 'rgba(43,37,35,0.45)',
+  },
+  soldOutText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  seller: {
+    fontSize: 13,
+    color: '#6F645E',
+    marginTop: 6,
+  },
   name: {
     fontSize: 15,
     color: colors.text,
     lineHeight: 20,
-    marginTop: 6,
   },
   original: {
     fontSize: 13,
