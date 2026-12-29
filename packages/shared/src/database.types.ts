@@ -680,6 +680,269 @@ export type Database = {
           },
         ]
       }
+      kids_cafe_documents: {
+        Row: {
+          cafe_id: string
+          checked_at: string | null
+          created_at: string
+          expires_on: string | null
+          file_name: string
+          id: string
+          kind: string
+          path: string
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cafe_id: string
+          checked_at?: string | null
+          created_at?: string
+          expires_on?: string | null
+          file_name?: string
+          id?: string
+          kind: string
+          path: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          cafe_id?: string
+          checked_at?: string | null
+          created_at?: string
+          expires_on?: string | null
+          file_name?: string
+          id?: string
+          kind?: string
+          path?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kids_cafe_documents_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: false
+            referencedRelation: "kids_cafes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kids_cafe_documents_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kids_cafe_private: {
+        Row: {
+          admin_note: string
+          cafe_id: string
+          consent_at: string | null
+          emergency_phone: string
+          manager_email: string
+          manager_name: string
+          manager_phone: string
+          promotion_terms: string
+          review_message: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string
+          cafe_id: string
+          consent_at?: string | null
+          emergency_phone?: string
+          manager_email?: string
+          manager_name?: string
+          manager_phone?: string
+          promotion_terms?: string
+          review_message?: string
+        }
+        Update: {
+          admin_note?: string
+          cafe_id?: string
+          consent_at?: string | null
+          emergency_phone?: string
+          manager_email?: string
+          manager_name?: string
+          manager_phone?: string
+          promotion_terms?: string
+          review_message?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kids_cafe_private_cafe_id_fkey"
+            columns: ["cafe_id"]
+            isOneToOne: true
+            referencedRelation: "kids_cafes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kids_cafes: {
+        Row: {
+          address: string
+          base_minutes: number | null
+          benefit: Json | null
+          booking_url: string
+          branch_name: string
+          business_number: string
+          created_at: string
+          description: string
+          food_info: string
+          guardian_rule: string
+          has_diaper_table: boolean
+          has_infant_zone: boolean
+          has_nursing_room: boolean
+          has_stroller_storage: boolean
+          height_rule: string
+          id: string
+          inspection_expires_at: string | null
+          inspection_status: string
+          insurance_expires_at: string | null
+          insurance_status: string
+          latitude: number | null
+          longitude: number | null
+          max_months: number | null
+          min_months: number | null
+          name: string
+          neighborhood_code: string | null
+          notice: string
+          opening_hours: NonNullable<Json>
+          owner_confirmed_at: string | null
+          owner_name: string
+          parking_note: string
+          parking_type: string | null
+          party_info: string
+          phone: string
+          photos: string[]
+          play_facilities: string[]
+          prices: NonNullable<Json>
+          published_at: string | null
+          refund_info: string
+          refund_url: string
+          seller_id: string
+          status: string
+          submitted_at: string | null
+          summary: string
+          supplies: string
+          updated_at: string
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          base_minutes?: number | null
+          benefit?: Json | null
+          booking_url?: string
+          branch_name?: string
+          business_number?: string
+          created_at?: string
+          description?: string
+          food_info?: string
+          guardian_rule?: string
+          has_diaper_table?: boolean
+          has_infant_zone?: boolean
+          has_nursing_room?: boolean
+          has_stroller_storage?: boolean
+          height_rule?: string
+          id?: string
+          inspection_expires_at?: string | null
+          inspection_status?: string
+          insurance_expires_at?: string | null
+          insurance_status?: string
+          latitude?: number | null
+          longitude?: number | null
+          max_months?: number | null
+          min_months?: number | null
+          name: string
+          neighborhood_code?: string | null
+          notice?: string
+          opening_hours?: NonNullable<Json>
+          owner_confirmed_at?: string | null
+          owner_name?: string
+          parking_note?: string
+          parking_type?: string | null
+          party_info?: string
+          phone?: string
+          photos?: string[]
+          play_facilities?: string[]
+          prices?: NonNullable<Json>
+          published_at?: string | null
+          refund_info?: string
+          refund_url?: string
+          seller_id: string
+          status?: string
+          submitted_at?: string | null
+          summary?: string
+          supplies?: string
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Update: {
+          address?: string
+          base_minutes?: number | null
+          benefit?: Json | null
+          booking_url?: string
+          branch_name?: string
+          business_number?: string
+          created_at?: string
+          description?: string
+          food_info?: string
+          guardian_rule?: string
+          has_diaper_table?: boolean
+          has_infant_zone?: boolean
+          has_nursing_room?: boolean
+          has_stroller_storage?: boolean
+          height_rule?: string
+          id?: string
+          inspection_expires_at?: string | null
+          inspection_status?: string
+          insurance_expires_at?: string | null
+          insurance_status?: string
+          latitude?: number | null
+          longitude?: number | null
+          max_months?: number | null
+          min_months?: number | null
+          name?: string
+          neighborhood_code?: string | null
+          notice?: string
+          opening_hours?: NonNullable<Json>
+          owner_confirmed_at?: string | null
+          owner_name?: string
+          parking_note?: string
+          parking_type?: string | null
+          party_info?: string
+          phone?: string
+          photos?: string[]
+          play_facilities?: string[]
+          prices?: NonNullable<Json>
+          published_at?: string | null
+          refund_info?: string
+          refund_url?: string
+          seller_id?: string
+          status?: string
+          submitted_at?: string | null
+          summary?: string
+          supplies?: string
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kids_cafes_neighborhood_code_fkey"
+            columns: ["neighborhood_code"]
+            isOneToOne: false
+            referencedRelation: "neighborhoods"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "kids_cafes_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       neighborhoods: {
         Row: {
           code: string
@@ -1318,6 +1581,7 @@ export type Database = {
           created_at: string
           description: string
           id: string
+          kind: string
           name: string
           reviewed_at: string | null
           status: string
@@ -1328,6 +1592,7 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          kind?: string
           name: string
           reviewed_at?: string | null
           status?: string
@@ -1337,6 +1602,7 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          kind?: string
           name?: string
           reviewed_at?: string | null
           status?: string
@@ -1712,6 +1978,46 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      start_kids_cafe: {
+        Args: { p_name: string; p_branch_name: string; p_manager_name: string; p_manager_phone: string; p_manager_email: string }
+        Returns: string
+      }
+      save_kids_cafe_contact: {
+        Args: { p_cafe: string; p_manager_name: string; p_manager_phone: string; p_manager_email: string; p_emergency_phone: string }
+        Returns: undefined
+      }
+      get_kids_cafe_contact: {
+        Args: { p_cafe: string }
+        Returns: {
+          manager_name: string
+          manager_phone: string
+          manager_email: string
+          emergency_phone: string
+          promotion_terms: string
+          consent_at: string | null
+          review_message: string
+        }[]
+      }
+      submit_kids_cafe: {
+        Args: { p_cafe: string; p_agree_privacy: boolean; p_agree_photos: boolean; p_agree_truth: boolean }
+        Returns: undefined
+      }
+      confirm_kids_cafe: { Args: { p_cafe: string }; Returns: undefined }
+      can_submit_kids_cafe_documents: { Args: { p_cafe: string }; Returns: boolean }
+      is_kids_cafe_member: { Args: { p_cafe: string }; Returns: boolean }
+      kids_cafe_is_open: {
+        Args: {
+          p_status: string
+          p_inspection: string
+          p_inspection_until: string
+          p_insurance: string
+          p_insurance_until: string
+          p_seller: string
+        }
+        Returns: boolean
+      }
+      kids_cafe_photo_allowed: { Args: { p_name: string; p_action: string }; Returns: boolean }
+      kids_cafe_document_allowed: { Args: { p_name: string; p_action: string }; Returns: boolean }
       manage_partner_guide: {
         Args: { p_name: string; p_district: string; p_notice: string; p_offer: string; p_id?: string; p_active?: boolean }
         Returns: string

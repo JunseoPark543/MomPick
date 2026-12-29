@@ -89,6 +89,44 @@ export const FUNDED_BY_LABELS: Record<string, string> = {
   shared: '분담',
 };
 
+export const SELLER_KIND_LABELS: Record<string, string> = {
+  goods: '상품 판매',
+  kids_cafe: '키즈카페',
+};
+
+export const KIDS_CAFE_STATUS_LABELS: Record<string, string> = {
+  draft: '작성 중',
+  submitted: '검토 중',
+  published: '공개',
+  hidden: '숨김',
+};
+
+export const KIDS_CAFE_DOCUMENT_LABELS: Record<string, string> = {
+  business_registration: '사업자등록증',
+  business_report: '업종 신고증',
+  inspection_certificate: '놀이시설 안전검사 합격증',
+  insurance_policy: '보험증권',
+  food_permit: '식품접객업 신고증',
+  other: '기타 서류',
+};
+
+export const KIDS_CAFE_PARKING_LABELS: Record<string, string> = {
+  none: '주차 불가',
+  free: '무료 주차',
+  paid: '유료 주차',
+};
+
+export const KIDS_CAFE_INSPECTION_LABELS: Record<string, string> = {
+  verified: '확인 완료',
+  not_applicable: '해당 없음',
+  pending: '확인 중',
+};
+
+export const KIDS_CAFE_INSURANCE_LABELS: Record<string, string> = {
+  verified: '확인 완료',
+  pending: '확인 중',
+};
+
 // 이름표가 없으면 값 그대로
 export function label(map: Record<string, string>, value: string | null | undefined): string {
   if (!value) return '';
