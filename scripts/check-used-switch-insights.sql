@@ -23,19 +23,19 @@ begin
   insert into public.owned_items(id,owner_id,title,brand,model,category,usage_status,notifications_enabled)
     values(source,member,'테스트 완구','검증 브랜드','검증 모델','toy','not_in_use',false),
           (prompt,member,'테스트 옷',null,null,'clothes','unknown',true);
-  insert into public.used_items(id,seller_id,title,price,status,category,condition,image_paths,is_hidden,listing_brand,listing_model)
-    values(target,seller,'이번 달 도서',500,'selling','book','used',array['sample.jpg'],false,'검증','도서'),
-      (age_limited,seller,'월령 대상 외',1,'selling','feeding','used',array['sample.jpg'],false,'검증','식기'),
-      (gen_random_uuid(),member,'자기 매물',1,'selling','book','used',array['sample.jpg'],false,null,null),
-      (gen_random_uuid(),blocked,'차단 매물',1,'selling','book','used',array['sample.jpg'],false,null,null),
-      (gen_random_uuid(),seller,'숨김 매물',1,'selling','book','used',array['sample.jpg'],true,null,null),
-      (gen_random_uuid(),seller,'예약 매물',1,'reserved','book','used',array['sample.jpg'],false,null,null),
-      (gen_random_uuid(),seller,'안전 민감 분류',1,'selling','carseat','used',array['sample.jpg'],false,null,null),
-      (gen_random_uuid(),seller,'다른 분류 같은 모델',1,'selling','etc','used',array['sample.jpg'],false,'검증 브랜드','검증 모델');
+  insert into public.used_items(id,seller_id,title,price,status,category,condition,image_paths,is_hidden,listing_brand,listing_model,usage_period,recall_reviewed,accident_free)
+    values(target,seller,'이번 달 도서',500,'selling','book','used',array['sample.jpg'],false,'검증','도서','6개월',true,true),
+      (age_limited,seller,'월령 대상 외',1,'selling','feeding','used',array['sample.jpg'],false,'검증','식기','6개월',true,true),
+      (gen_random_uuid(),member,'자기 매물',1,'selling','book','used',array['sample.jpg'],false,null,null,'6개월',true,true),
+      (gen_random_uuid(),blocked,'차단 매물',1,'selling','book','used',array['sample.jpg'],false,null,null,'6개월',true,true),
+      (gen_random_uuid(),seller,'숨김 매물',1,'selling','book','used',array['sample.jpg'],true,null,null,'6개월',true,true),
+      (gen_random_uuid(),seller,'예약 매물',1,'reserved','book','used',array['sample.jpg'],false,null,null,'6개월',true,true),
+      (gen_random_uuid(),seller,'안전 민감 분류',1,'selling','carseat','used',array['sample.jpg'],false,null,null,'6개월',true,true),
+      (gen_random_uuid(),seller,'다른 분류 같은 모델',1,'selling','etc','used',array['sample.jpg'],false,'검증 브랜드','검증 모델','6개월',true,true);
   insert into private.used_manufacturer_age values
     ('book','검증','도서',6,12,'https://maker.example/book'),('feeding','검증','식기',18,null,'https://maker.example/feeding');
   perform set_config('request.jwt.claim.sub',member::text,true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',member,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',member,'role','authenticated','aal','aal2')::text,true);
   set local role authenticated;
   perform pg_temp.expect(public.find_used_model_reference(' 검증 ',' 도서 ','book') = 'https://maker.example/book','제조사 원문 정확 일치');
   perform pg_temp.expect(public.find_used_model_reference('검증','도서','toy') is null and
@@ -127,7 +127,7 @@ begin
   report := public.get_owned_summary();
   perform pg_temp.expect(report->>'recoveryCount' = '2' and report->>'recoveryTotal' = '600','동일 모델 수량·판매완료 제외');
   perform set_config('request.jwt.claim.sub',blocked::text,true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',blocked,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',blocked,'role','authenticated','aal','aal2')::text,true);
   perform pg_temp.expect(public.get_owned_price_insight(source) is null,'다른 회원 가격 조회 차단');
   perform pg_temp.expect(public.get_used_insights()->'sources' = '[]'::jsonb,'다른 회원 보관함 보호');
   perform pg_temp.expect(not has_function_privilege('anon','public.get_used_insights(uuid)','execute'),'게스트 차단');
@@ -137,7 +137,7 @@ begin
   select coalesce(sum(total),0) into purchase_start from private.used_feature_daily where kind='switch_purchase_completed';
   select coalesce(sum(total),0) into sale_start from private.used_feature_daily where kind='switch_sale_completed';
   perform set_config('request.jwt.claim.sub',member::text,true);
-  perform set_config('request.jwt.claims',jsonb_build_object('sub',member,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',member,'role','authenticated','aal','aal2')::text,true);
   insert into public.used_items(seller_id,title,category,condition,status,price,image_paths)
     values(seller,'계획 연결 대상','book','used','selling',300,array['test.jpg']) returning id into listing;
   set local role authenticated;

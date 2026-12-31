@@ -37,6 +37,8 @@ values ('d38ad8a3-cd86-4989-8ea3-840cc84e55bb', '{"adult_confirmed":true,"terms_
 insert into public.admin_users(user_id) values ('d38ad8a3-cd86-4989-8ea3-840cc84e55bb');
 
 set local role authenticated;
+-- 관리자 업무는 2단계 로그인(aal2) 세션만 할 수 있다 (20261222050300).
+set local request.jwt.claims = '{"aal":"aal2"}';
 set local request.jwt.claim.sub = '3c196108-03fd-46c3-bc11-df6bbd46b1bc';
 do $$
 begin

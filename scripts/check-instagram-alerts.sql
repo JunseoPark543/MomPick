@@ -31,6 +31,8 @@ insert into public.instagram_alerts(id, kind, web_status, telegram_status) value
 update public.instagram_alerts set web_status = 'inbox' where id = repeat('a',64);
 
 set local role authenticated;
+-- 관리자 업무는 2단계 로그인(aal2) 세션만 할 수 있다 (20261222050300).
+set local request.jwt.claims = '{"aal":"aal2"}';
 set local request.jwt.claim.sub = '29000000-0000-4000-8000-000000000003';
 do $$ begin
   update public.instagram_alert_settings set telegram_enabled = true where id;

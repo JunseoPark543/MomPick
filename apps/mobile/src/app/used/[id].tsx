@@ -74,6 +74,11 @@ function UsedItemDetail() {
     let roomId = existing.data?.id;
     if (!roomId) {
       const created = await supabase.from('chat_rooms').insert({ item_id: item.id }).select('id').single();
+      if (created.error?.code === 'P0022') {
+        setBusy(false);
+        await confirm('채팅을 시작할 수 없어요', '신고 검토로 이 거래의 채팅이 일시 제한됐어요.');
+        return;
+      }
       roomId = created.data?.id;
     }
     setBusy(false);
@@ -83,7 +88,9 @@ function UsedItemDetail() {
   async function changeStatus(status: 'selling' | 'reserved') {
     if (!item) return;
     const { error } = await supabase.from('used_items').update({ status }).eq('id', item.id);
-    if (!error) setItem({ ...item, status });
+    if (error?.code === 'P0022') {
+      await confirm('상태를 변경할 수 없어요', '신고 검토로 이 거래가 일시 제한됐어요.');
+    } else if (!error) setItem({ ...item, status });
   }
 
   async function handleDelete() {

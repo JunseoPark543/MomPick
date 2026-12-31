@@ -21,18 +21,34 @@
 3. 사용자가 "운영 배포해 줘"라고 하면:
    1. `npm run db:status:prod` 로 운영에 없는 SQL 을 확인한다. 있으면 사용자에게 알리고 `npm run db:push:prod`, 그다음 `npx supabase db advisors --remote=otbegcnauueufxlrsxqo --type security`. 새 서버 함수가 있으면 `npx supabase functions deploy <이름> --remote=otbegcnauueufxlrsxqo`.
    2. `git switch main && git merge --ff-only dev && git push origin main && git switch dev`. 빨리 감기(ff-only)가 안 되면 멈추고 사용자에게 알린다.
-      - **첫 운영 배포 주의 (2026-12-31 기준)**: GitHub `main` 은 12-27 별도 배포 커밋 `7336054`(0991bf5 에 12-22 변경 일부만 담음)이고 `dev` 에 없다. 로컬 `main` 도 `origin/main` 과 갈라져 있다. 첫 운영 배포 때는 **사용자에게 알린 뒤** `dev` 에서 `git merge origin/main` 으로 운영 커밋을 합치고, 충돌은 `dev` 쪽 내용으로 정리해 `dev` 에 푸시한다. 개발 주소에서 한 번 더 확인한 다음 로컬 `main` 을 `origin/main` 에 맞추고(`git switch main && git reset --hard origin/main`, 로컬 `main` 에만 있던 커밋은 모두 `dev` 에 들어 있다) 위 빨리 감기 순서를 따른다. 그 뒤로는 바로 빨리 감기가 된다.
+      - **첫 운영 배포 (2027-01-01 준비 완료)**: 12-27 운영 커밋 `7336054` 를 `dev` 에 합쳤다(merge). 이제 `origin/main` 이 `dev` 안에 있어 빨리 감기가 된다. 로컬 `main` 은 `git switch main && git reset --hard origin/main` 으로 맞춘 뒤 빨리 감기한다(로컬 `main` 에만 있던 커밋은 모두 `dev` 에 들어 있다).
    3. 운영 주소 4곳을 열어 확인한다.
-- 날짜별 적용 순서(아래 12-29, 12-22 절)는 "운영 반영" 단계에서 그대로 따른다. 개발 DB 에는 이미 모두 적용돼 있다.
+- 날짜별 적용 순서(아래 12-29, 12-22 절)는 "운영 반영" 단계에서 그대로 따른다.
+
+**첫 운영 배포 순서 (2027-01-01, 운영 미적용 6개)** — 개발 DB 를 운영과 같은 단계(`20261222050200`)로 되돌린 뒤 이 순서로 올려 오류 없이 적용되는 것과 결과 구조가 이전 개발 DB 와 같음을 확인했다.
+1. 사용자에게 알리고 휴대폰 인증 앱(Google Authenticator 등)을 준비시킨다. 관리자 2단계 로그인(050300)이 적용되면 관리자는 로그인 직후 인증 앱을 등록해야 한다.
+2. 서버 함수 먼저: `npx supabase functions deploy upload-used-photo analyze-used-photo ulbebe-agent --remote=otbegcnauueufxlrsxqo --use-api` (운영에는 `upload-used-photo` 가 없고, 나머지 둘은 12-07·12-12 버전이다). 비밀 값(Gemini 등)은 운영에 이미 있다.
+3. `npm run db:push:prod -- --yes` → `050300` 관리자 2단계, `050400` 제휴 QR, `050500` 사진 직접 쓰기 차단, `050600` 등급·특권 차단, `20261229100000` 키즈카페 입점, `20261231090000` 12-27 배포에서 빠진 제품 확인·리콜 신고·비공개 주문 차단. 이어서 `npx supabase db advisors --remote=otbegcnauueufxlrsxqo --type security`.
+4. 곧바로 `main` 에 빨리 감기로 올려 웹 4곳을 배포한다 (Hobby 는 한 번에 하나씩 빌드해 10분쯤). 그 사이 옛 구매자 웹의 중고 사진 올리기와 관리자 웹은 잠시 쓸 수 없다.
+5. 운영 주소 4곳, 관리자 로그인과 인증 앱 등록, 마켓·키즈카페, 중고 등록 화면의 카시트 확인 칸을 확인한다. 실제 회원 데이터에 시험 글을 남기지 않는다.
+- **20261222050100·050200 은 운영 적용 버전(12-27)이다.** 이전 개발본에만 있던 내용은 `20261231090000` 으로 옮겼고, `050600` 의 제한 목록·해제 부분은 운영 `050200` 에 이미 있어 뺐다. 적용 기록(migration history)은 고치지 않는다.
 
 **개발 DB 에 해 둔 것 (2026-12-31)**
-- 마이그레이션 43개 전부(운영에 아직 없는 `20261222050300`~`050600`, `20261229100000` 포함), 서버 함수 `upload-used-photo`·`analyze-used-photo`·`ulbebe-agent`, `npm run seed` 예시 회원 15명·글 27개·중고 매물 12개·채팅 3개. 예시 회원 비밀번호는 `scripts/seed-accounts.local.json`(Git 제외).
+- 2027-01-01 에 `20261222050200` 까지 되돌렸다가(`db reset --version`) 나머지를 다시 적용해 지금은 마이그레이션 44개가 파일 그대로 들어가 있다. 되돌리기 전에 사진 저장소 칸(버킷)을 비우고 지워야 한다(`storage.allow_delete_query`, 개발 DB 에서만). 서버 함수 `upload-used-photo`·`analyze-used-photo`·`ulbebe-agent`, `npm run seed` 예시 회원 15명·글 27개·중고 매물 12개·채팅 3개. 예시 회원 비밀번호는 `scripts/seed-accounts.local.json`(Git 제외).
 - 로그인 설정은 `supabase/config.toml` 의 `[remotes.dev]` 칸을 `npx supabase config push --remote=yryhjpbudqzgtixeuiff` 로 적용했다 (가입 메일 확인 끔·비밀번호 8자 이상 등 운영과 같게, 돌아올 주소만 개발 주소). 운영 로그인 설정은 이 파일로 덮어쓰지 않는다.
 - **하지 않은 것**: 인스타그램 함수·비밀 값·예약 연결(`instagram_dm_scheduler_secret.project_ref` 는 NULL — 같은 DM 이 두 번 나가지 않게). Gemini 키(사진 분석·울베베 AI 는 개발 서버에서 동작하지 않음). 관리자 계정(개발 DB `admin_users` 에 따로 넣어야 한다).
 - DB 비밀번호는 저장소 밖 `%USERPROFILE%\.mompick-secrets\dev-db-password.txt`. 대시보드에서 언제든 재설정할 수 있다.
 - 무료 요금제라 7일 동안 요청이 없으면 일시 정지된다. Supabase 대시보드에서 Restore 를 누르면 다시 켜진다.
 
 **가비아 DNS (개발 주소)**: 아래 "도메인" 절의 표에 함께 적는다.
+
+## 2026-12-27 네 항목만 배포할 때
+
+- 운영 기준 커밋은 `0991bf5`다. 이 버전의 `20261222050100_direct_trade_only.sql`과 `20261222050200_trade_reports.sql`만 적용한다. 이미 거래가 완료된 기록은 유지한다. 거래 제한 내역은 외부에서 직접 조회할 수 없고 관리자 권한을 확인하는 함수로만 검토·제한·해제한다. 신고 처리 중에만 신고 시점까지 최근 대화 최대 20개를 조회한다.
+- **이전 로컬 개발본과 같은 번호의 SQL 내용이 다르다.** 다음 배포 전에 이 두 파일은 운영에 적용한 버전으로 유지한다. 기존 개발본에서 빠진 제품 확인과 비공개 메뉴 관련 SQL은 필요한 시점에 새 번호로 분리한다. 기존 `20261222050600`의 제한 목록·해제 부분은 이미 두 번째 변경에 포함했다. 다시 실행하지 않는다. 다른 기능은 배포 전에 별도 확인한다.
+- 가입 후 기본 이동 주소는 `https://app.mompik.com`이다. 메일 링크는 `https://app.mompik.com/login`과 `https://seller.mompik.com/login`만 지정했다. 최소 비밀번호 길이 8자, 비밀번호 변경 재확인, `sign_in_sign_ups = 15`를 적용했다. 관리자 로그인 규칙은 유지했다.
+- 운영 메일 발송 서비스가 없어 가입 확인 메일을 필수로 설정하지 않았다. 로컬 `supabase/config.toml`은 메일 확인을 시험하는 용도다. 설정 전체를 운영으로 복사하지 않는다. 발송 서비스 연결 후 두 사이트에서 각각 확인 메일 수신·링크·로그인을 확인하고, 운영의 이메일 확인 필수 전환과 유출 비밀번호 차단 가능 여부를 검토한다.
+- 국내 위치 찾기 범위는 서울 행정동 427개다. 선택한 동 코드만 저장한다. 운영 확인은 공개 화면과 응답 헤더, DB 적용 기록, 권한 조회로 한다. 실제 계정 생성이나 신고·거래가 필요한 시험에는 별도로 승인한 시험 계정을 쓴다.
 
 ## 2026-12-29 키즈카페 입점 적용 순서
 

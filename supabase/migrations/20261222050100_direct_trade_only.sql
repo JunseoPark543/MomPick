@@ -2,25 +2,7 @@
 alter table public.used_items alter column safe_pay_available set default false;
 update public.used_items set safe_pay_available=false where safe_pay_available and status <> 'sold';
 alter table public.used_items
-  add column recall_reviewed boolean not null default false,
-  add column accident_free boolean not null default false,
   add constraint used_direct_only check (status = 'sold' or not safe_pay_available);
-grant insert(recall_reviewed, accident_free), update(recall_reviewed, accident_free) on public.used_items to authenticated;
-
-create function private.guard_listing_safety() returns trigger
-language plpgsql set search_path = '' as $$
-begin
-  if new.category in ('carseat','feeding') and (not new.recall_reviewed or
-     nullif(btrim(new.usage_period),'') is null or (new.category='carseat' and not new.accident_free)) then
-    raise exception '사용 기간과 리콜 여부, 카시트 사고 이력을 먼저 확인해 주세요.';
-  end if;
-  return new;
-end;
-$$;
-revoke all on function private.guard_listing_safety() from public,anon,authenticated;
-create trigger used_listing_safety before insert or update of category,usage_period,recall_reviewed,accident_free
-on public.used_items for each row execute function private.guard_listing_safety();
-
 -- 결제 수단과 쿠폰을 함께 검사한다. 이전 앱의 요청도 모의 거래로 기록하지 않는다.
 create or replace function public.complete_used_trade(p_room_id uuid, p_method text, p_coupon_id uuid default null)
 returns integer language plpgsql security definer set search_path = '' as $$
@@ -42,9 +24,3 @@ end;
 $$;
 revoke all on function public.complete_used_trade(uuid,text,uuid) from public,anon;
 grant execute on function public.complete_used_trade(uuid,text,uuid) to authenticated;
-
--- 비공개 메뉴의 새 접수만 중단한다. 기존 기록은 지우지 않는다.
-revoke execute on function public.place_order(jsonb,uuid,text,text,text,text,text),
-  public.subscribe_product(uuid,integer,integer,text,text,text,text),
-  public.request_sterilization(text[],date,text,text,text,text,text,uuid)
-  from public,anon,authenticated;

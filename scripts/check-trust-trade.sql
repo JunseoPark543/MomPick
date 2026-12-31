@@ -18,6 +18,11 @@ begin
   assert not has_function_privilege('authenticated','public.request_sterilization(text[],date,text,text,text,text,text,uuid)','execute');
   assert not has_function_privilege('authenticated','public.place_order(jsonb,uuid,text,text,text,text,text)','execute');
   begin
+    insert into public.used_items(title,category,price,condition,image_paths,safe_pay_available)
+      values('시험용 장난감','toy',1000,'good',array['test.jpg'],true);
+    assert false, '모의 결제 매물 등록';
+  exception when check_violation then assert sqlerrm like '%used_direct_only%'; end;
+  begin
     insert into public.used_items(title,category,price,condition,image_paths)
       values('시험용 카시트','carseat',1000,'good',array['test.jpg']);
     assert false, '카시트 확인 생략';
@@ -53,12 +58,35 @@ begin
     perform public.trade_report_context(report);
     assert false, '일반 회원의 신고 관리';
   exception when raise_exception then assert sqlerrm like '관리자%'; end;
+  begin
+    perform public.manage_trade_hold(report,'회원의 제한 시도',1);
+    assert false,'일반 회원이 거래를 제한함';
+  exception when raise_exception then assert sqlerrm like '관리자%'; end;
+  begin
+    perform public.release_trade_hold('f6b7fd14-654b-429a-843c-3b0343930001',now(),'회원의 해제 시도');
+    assert false,'일반 회원이 제한을 해제함';
+  exception when raise_exception then assert sqlerrm like '관리자%'; end;
   perform set_config('request.jwt.claim.sub','f6b7fd14-654b-429a-843c-3b0343930003',true);
   assert not exists(select from public.chat_messages where room_id=room);
   select * into ctx from public.trade_report_context(report);
   assert ctx.reporter_count=1 and jsonb_array_length(ctx.excerpts)=20;
   perform public.manage_trade_hold(report,'시험 조치',1);
   assert (select jsonb_array_length(excerpts)=0 from public.trade_report_context(report));
+  perform set_config('request.jwt.claim.sub','f6b7fd14-654b-429a-843c-3b0343930004',true);
+  begin
+    insert into public.chat_rooms(item_id) values(item);
+    assert false,'제한된 판매자와 새 대화';
+  exception when sqlstate 'P0022' then null; end;
+  perform set_config('request.jwt.claim.sub','f6b7fd14-654b-429a-843c-3b0343930001',true);
+  begin
+    insert into public.used_items(title,category,price,condition,image_paths)
+      values('제한 중 등록','toy',1000,'good',array['test.jpg']);
+    assert false,'제한 중 판매글 등록';
+  exception when sqlstate 'P0022' then null; end;
+  begin
+    update public.used_items set status='reserved' where id=item;
+    assert false,'제한 중 예약';
+  exception when sqlstate 'P0022' then null; end;
   perform set_config('request.jwt.claim.sub','f6b7fd14-654b-429a-843c-3b0343930001',true);
   begin
     insert into public.chat_messages(room_id,body) values(room,'제한 중');
@@ -82,6 +110,10 @@ begin
   begin
     perform public.complete_used_trade(room,'safe');
     assert false,'모의 거래가 열림';
+  exception when raise_exception then assert sqlerrm like '현재는%'; end;
+  begin
+    perform public.complete_used_trade(room,'direct','00000000-0000-0000-0000-000000000001');
+    assert false,'거래 수수료 쿠폰 적용';
   exception when raise_exception then assert sqlerrm like '현재는%'; end;
   insert into public.chat_messages(room_id,body) values(room,'거래 확인');
   assert public.complete_used_trade(room,'direct')=0;

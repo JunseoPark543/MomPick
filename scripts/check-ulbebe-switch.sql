@@ -18,7 +18,7 @@ begin
   update public.app_settings set value = '2'::jsonb where key = 'ulbebe_chat_daily_limit';
 
   perform set_config('request.jwt.claim.sub', member_id::text, true);
-  perform set_config('request.jwt.claims', jsonb_build_object('sub', member_id, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', member_id, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   set local role authenticated;
   update public.app_settings set value = 'true'::jsonb where key = 'ulbebe_chat_enabled';
   get diagnostics changed = row_count;
@@ -29,7 +29,7 @@ begin
   assert not exists (select 1 from private.ulbebe_chat_usage where user_id = member_id), 'disabled request consumed quota';
 
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
-  perform set_config('request.jwt.claims', jsonb_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', admin_id, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   set local role authenticated;
   update public.app_settings set value = 'true'::jsonb where key = 'ulbebe_chat_enabled';
   get diagnostics changed = row_count;
@@ -42,7 +42,7 @@ begin
   reset role;
 
   perform set_config('request.jwt.claim.sub', member_id::text, true);
-  perform set_config('request.jwt.claims', jsonb_build_object('sub', member_id, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', member_id, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   set local role authenticated;
   assert public.reserve_ulbebe_chat_status() = 'ok', 'enabled switch did not allow the first request';
   assert public.reserve_ulbebe_chat_status() = 'ok', 'enabled switch did not allow the second request';
@@ -51,12 +51,12 @@ begin
   assert (select attempts from private.ulbebe_chat_usage where user_id = member_id) = 2, 'quota counter incorrect';
 
   perform set_config('request.jwt.claim.sub', admin_id::text, true);
-  perform set_config('request.jwt.claims', jsonb_build_object('sub', admin_id, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', admin_id, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   set local role authenticated;
   update public.app_settings set value = 'false'::jsonb where key = 'ulbebe_chat_enabled';
   reset role;
   perform set_config('request.jwt.claim.sub', member_id::text, true);
-  perform set_config('request.jwt.claims', jsonb_build_object('sub', member_id, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', member_id, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   set local role authenticated;
   assert public.reserve_ulbebe_chat_status() = 'unavailable', 'disabled switch did not block subsequent request';
   reset role;

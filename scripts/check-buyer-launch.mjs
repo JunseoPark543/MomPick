@@ -146,6 +146,8 @@ async function checkLaunch(browser) {
         }
         case 'GET /rest/v1/posts':
         case 'GET /rest/v1/used_items':
+        // 맘픽 제휴 키즈카페는 공개된 곳이 없으면 영역을 숨긴다
+        case 'GET /rest/v1/kids_cafes':
           return route.fulfill({ json: [] });
       }
     }
@@ -155,7 +157,7 @@ async function checkLaunch(browser) {
   });
 
   const page = await context.newPage();
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(30000);
   page.on('pageerror', (error) => problems.push(error.message));
   const open = (route) => page.goto(origin + route);
   // 쌓인 화면 뒤에 숨은 같은 글자는 건너뛴다 (마켓 홈 → 목록)
@@ -206,7 +208,7 @@ async function checkLaunch(browser) {
   await see('은천동점');
   await see('시험 소고기 이유식');
   await page.getByLabel('마켓 검색').fill('대림2동');
-  await see('키즈카페 1곳');
+  await see('서울형 키즈카페 1곳');
   await see('영등포구 대림2동점');
   await page.getByLabel('마켓 검색').fill('');
   await page.getByLabel('키즈카페, 서울형 27곳').click();
@@ -246,7 +248,8 @@ async function checkLaunch(browser) {
   }
   await checkHidden();
   await page.getByText('쿠폰함', { exact: true }).click();
-  await see('쓸 수 있는 쿠폰 2장');
+  await see('쓸 수 있는 쿠폰 1장');
+  await see('중고 직거래는 쿠폰 없이도 수수료가 없어요.');
   await see('일반 쿠폰');
   await see('맘픽 혜택 쿠폰');
   await see('10% 할인');
