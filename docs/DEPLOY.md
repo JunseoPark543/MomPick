@@ -21,6 +21,7 @@
 3. 사용자가 "운영 배포해 줘"라고 하면:
    1. `npm run db:status:prod` 로 운영에 없는 SQL 을 확인한다. 있으면 사용자에게 알리고 `npm run db:push:prod`, 그다음 `npx supabase db advisors --remote=otbegcnauueufxlrsxqo --type security`. 새 서버 함수가 있으면 `npx supabase functions deploy <이름> --remote=otbegcnauueufxlrsxqo`.
    2. `git switch main && git merge --ff-only dev && git push origin main && git switch dev`. 빨리 감기(ff-only)가 안 되면 멈추고 사용자에게 알린다.
+      - **첫 운영 배포 주의 (2026-12-31 기준)**: GitHub `main` 은 12-27 별도 배포 커밋 `7336054`(0991bf5 에 12-22 변경 일부만 담음)이고 `dev` 에 없다. 로컬 `main` 도 `origin/main` 과 갈라져 있다. 첫 운영 배포 때는 **사용자에게 알린 뒤** `dev` 에서 `git merge origin/main` 으로 운영 커밋을 합치고, 충돌은 `dev` 쪽 내용으로 정리해 `dev` 에 푸시한다. 개발 주소에서 한 번 더 확인한 다음 로컬 `main` 을 `origin/main` 에 맞추고(`git switch main && git reset --hard origin/main`, 로컬 `main` 에만 있던 커밋은 모두 `dev` 에 들어 있다) 위 빨리 감기 순서를 따른다. 그 뒤로는 바로 빨리 감기가 된다.
    3. 운영 주소 4곳을 열어 확인한다.
 - 날짜별 적용 순서(아래 12-29, 12-22 절)는 "운영 반영" 단계에서 그대로 따른다. 개발 DB 에는 이미 모두 적용돼 있다.
 
@@ -79,6 +80,11 @@
   | CNAME | app | a9d74b01c312fd51.vercel-dns-017.com. |
   | CNAME | seller | 74c646872bc68188.vercel-dns-017.com. |
   | CNAME | admin | e78c34fb4465b9e8.vercel-dns-017.com. |
+  | CNAME | dev | cname.vercel-dns.com. (개발 대표 페이지, 2026-12-31) |
+  | CNAME | dev-app | cname.vercel-dns.com. (개발 구매자 웹) |
+  | CNAME | dev-seller | cname.vercel-dns.com. (개발 판매자 웹) |
+  | CNAME | dev-admin | cname.vercel-dns.com. (개발 관리자 웹) |
+  - 개발 주소 4개는 Vercel 각 프로젝트에 `dev` 브랜치 전용 도메인으로 등록돼 있다(2026-12-31, 소유 확인 완료). 가비아에 위 CNAME 4줄을 넣으면 연결된다.
   - 확인: `npx vercel@latest domains verify <주소>`
 - **연결 확인 완료 (2026-11-16, Codex)**: 5개 도메인 모두 DNS 기록 일치, Vercel `domains verify` 결과 `ok`·`configured-correctly`, HTTPS 접속 200. `www.mompik.com` 은 `https://mompik.com/` 으로 308 이동.
 - 웹 4개 모두 **Vercel** (EAS Hosting 은 내 도메인 연결이 유료 요금제라서). 가비아 → DNS 관리에서 Vercel 이 알려 주는 기록(A·CNAME)을 넣는다.
