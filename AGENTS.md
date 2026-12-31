@@ -7,7 +7,7 @@
 ## 세션을 시작하면 먼저 할 일
 1. 이 파일을 읽는다.
 2. **`docs/STATUS.md`** 를 읽는다. 맨 위 "인수인계" 칸에 이전 도구가 남긴 진행 상황과 다음 할 일이 있다.
-3. `git log --oneline -10` 으로 STATUS.md 의 "마지막 커밋"과 실제 저장소가 맞는지 확인한다. 다르면 사용자에게 알린다.
+3. `git status -sb` 로 지금 브랜치가 **`dev`** 인지 확인하고(아니면 `git switch dev`), `git log --oneline -10` 으로 STATUS.md 의 "마지막 커밋"과 실제 저장소가 맞는지 확인한다. 다르면 사용자에게 알린다.
 4. 필요할 때 함께 본다: `docs/DECISIONS.md`(확정된 결정과 이유), `docs/BACKLOG.md`(남은 일 전체·출시 전 필수), `docs/DEPLOY.md`(배포·DB 명령어).
 
 ## AI 도구 전환 (Claude Code ↔ Codex) — 인수인계 규칙
@@ -38,12 +38,13 @@
 - 사용자는 **개발 경험이 없는 창업자**다. 설명은 항상 **한국어**로, 전문용어는 쉽게 풀어서 한다.
 - 한 번에 **기능 하나씩** 작게 작업한다. 큰 작업은 먼저 계획을 보여주고 진행한다.
 - 작업이 끝나면 ① 무엇을 바꿨는지 ② 폰/브라우저에서 어떻게 확인하는지 짧게 알려준다.
-- **기능 하나가 동작하면 로컬에서 검증하고 Git 커밋까지 한다. 사용자가 로컬 화면을 확인한 뒤 직접 배포한다.** `origin main` 푸시는 Vercel 자동 배포를 시작하므로, AI는 사용자가 별도로 요청할 때만 푸시하거나 배포한다. (사용자 요청, 2026-12-02) 커밋 메시지는 한국어로 간단히. 커밋 전에 비밀 파일이 들어가지 않았는지 확인한다. force push 같은 위험한 작업은 먼저 묻는다.
+- **개발 서버에서 확인한 뒤 운영 서버에 배포한다 (2026-12-31 사용자 결정).** 작업은 `dev` 브랜치에서 한다. 기능 하나가 동작하면 로컬에서 검증하고 커밋한 뒤 `origin dev` 에 푸시한다(묻지 않아도 된다). 그러면 개발 주소(`dev.mompik.com`, `dev-app.`, `dev-seller.`, `dev-admin.`)가 개발 DB로 자동 배포된다. **운영 배포(`dev` → `main` 합치고 푸시)는 사용자가 요청할 때만** 한다. `main` 푸시가 운영 4곳 배포를 시작한다. 순서는 `docs/DEPLOY.md` "개발 서버와 운영 서버". 커밋 메시지는 한국어로 간단히. 커밋 전에 비밀 파일이 들어가지 않았는지 확인한다. force push 같은 위험한 작업은 먼저 묻는다.
+- **PC의 개발 서버와 `npm run seed`, `--remote` 만 붙인 Supabase CLI 명령은 개발 DB(MomPick-dev)를 쓴다.** 운영 DB(MomPick)에는 시험 데이터·가짜 회원을 넣지 않는다. 운영 DB를 읽거나 고칠 때는 `--remote=otbegcnauueufxlrsxqo` 를 명시한다.
 - 맨 위 `.gitignore` 의 `/obsidian` 줄은 사용자가 관리한다. 고치거나 커밋하지 않는다.
 - 비밀 키는 `.env.local` 에만 두고 절대 Git 에 올리지 않는다. 앱에 들어가는 값은 `EXPO_PUBLIC_` 공개 값(Supabase URL, publishable 키)뿐이다. DB 비밀번호·secret 키는 저장소와 앱 어디에도 두지 않는다.
 - 새 라이브러리를 설치하기 전에 왜 필요한지 한 줄로 설명한다. 꼭 필요한 것만 쓴다.
 - 오류가 나면 원인을 쉽게 설명하고 고친다. 같은 방법으로 세 번 이상 실패하면 멈추고 사용자에게 상황을 알린다.
-- 운영 DB 를 바꾸는 일(`npm run db:push`), 배포, 외부 계정 작업은 하기 전에 사용자에게 알린다.
+- 운영 DB 를 바꾸는 일(`npm run db:push:prod`), 운영 배포, 외부 계정 작업은 하기 전에 사용자에게 알린다. 개발 DB 적용(`npm run db:push:dev`)은 알리지 않아도 된다.
 
 ## 저장소 구조 (모노레포, npm 워크스페이스)
 ```
@@ -66,10 +67,11 @@ mompick/
 | `npm run seller` | 판매자 웹 개발 서버 (http://localhost:3002) |
 | `npm run web` | 대표 페이지 개발 서버 (http://localhost:3000) |
 | `cd apps/admin && npx next build && npx eslint` | 관리자 웹 빌드·코드 점검 (작업 끝내기 전에 꼭, 판매자 웹은 apps/seller) |
-| `npm run db:status` | DB 변경(마이그레이션) 적용 기록 |
-| `npm run db:push` | 새 SQL 파일을 운영 DB 에 적용 (먼저 사용자에게 알림) |
-| `npm run db:types` | DB 가 바뀐 뒤 `packages/shared/src/database.types.ts` 다시 만들기 |
-| `npm run seed` | 예시 데이터 넣기 (이미 있으면 건너뜀) |
+| `npm run db:status:dev` / `db:status:prod` | 개발 / 운영 DB 의 변경(마이그레이션) 적용 기록 |
+| `npm run db:push:dev` | 새 SQL 파일을 개발 DB 에 적용 (먼저 여기서 확인) |
+| `npm run db:push:prod` | 새 SQL 파일을 운영 DB 에 적용 (운영 배포 때만, 먼저 사용자에게 알림) |
+| `npm run db:types` | 개발 DB 가 바뀐 뒤 `packages/shared/src/database.types.ts` 다시 만들기 |
+| `npm run seed` | 개발 DB 에 예시 데이터 넣기 (이미 있으면 건너뜀, 운영 DB 는 거절) |
 | `cd apps/mobile && npx tsc --noEmit` | 타입 검사 (작업 끝내기 전에 꼭) |
 
 ## 기술 구성
@@ -77,7 +79,7 @@ mompick/
 - **개발 대상**은 구매자·판매자·관리자·대표 웹이다. iOS·Android 앱 개발, 빌드, 스토어 제출은 개발 범위에서 제외한다 (2026-12-02 사용자 결정).
 - **서버·DB**: Supabase (Auth 로그인, Postgres DB, Realtime 채팅, Storage 이미지). 서버 계산은 DB 함수(RPC), 실제 결제 연동부터는 Edge Functions
 - **DB 변경**: SQL 파일(`supabase/migrations/`) + Supabase CLI. 대시보드에 직접 붙여넣지 않는다
-- 대표 `mompik.com`, 구매자 웹 `app.`, 판매자 `seller.`, 관리자 `admin.`은 GitHub `main`에 올라가면 Vercel에 자동 배포된다. 자세한 배포 방법은 `docs/DEPLOY.md`를 참고한다.
+- **운영**: 대표 `mompik.com`, 구매자 웹 `app.`, 판매자 `seller.`, 관리자 `admin.`은 GitHub `main`에 올라가면 Vercel에 자동 배포되고 운영 DB(MomPick)를 쓴다. **개발**: `dev` 브랜치는 `dev.mompik.com`, `dev-app.`, `dev-seller.`, `dev-admin.`에 배포되고 개발 DB(MomPick-dev)를 쓴다 (Vercel 로그인한 사람만 열림). 자세한 배포 방법은 `docs/DEPLOY.md`를 참고한다.
 - **관리자·판매자 웹**: Next.js 16(App Router, Cache Components) + Tailwind + `@supabase/ssr`. 화면은 `"use client"` 로 로그인 후 브라우저에서 데이터를 불러온다(`lib/useLoad.ts`). 브라우저에는 publishable 키만, 권한은 RLS 가 지킨다. React 버전은 구매자 앱과 같게 맞춘다(모노레포에 한 벌만). 주소를 읽는 화면(usePathname·동적 경로)은 레이아웃에서 `<Suspense>` 로 감싼다(Cache Components 규칙).
 - **공통 이름표**: DB 값 → 화면 글자(신고 사유, 업체 상태, 배송 상태 등)는 `@mompick/shared` 의 `labels.ts` 에 둔다.
 - 디자인: 따뜻하고 깔끔한 톤, 큰 글씨와 큰 버튼 (한 손으로 아이를 안고 쓰는 상황을 고려). 대표 색은 로고 분홍 `#ED5D66`
@@ -88,7 +90,7 @@ mompick/
 - **역할**: 관리자 = `admin_users`(DB 에서만 추가), 판매자 = `seller_members`(입점 신청 `apply_seller` → 관리자 승인). RLS 에서는 `is_admin()`, `is_seller_member(id)`, `is_active_seller_member(id)` 를 쓴다.
 - **관리자만 바꿀 칸**(숨김, 팩트 체크, 베스트, 업체 상태, 선구매 지정 등): API 요청은 모두 `authenticated` 역할이라 칸 권한만으로는 못 나눈다. 칸 권한은 열고 **guard 트리거**(`is_api_request() and not is_admin()` 이면 거절)로 막는다. 관리자가 바꾼 것은 `log_admin_change` 트리거가 `admin_actions` 에 기록한다.
 - **새 DB 함수**: public 스키마 함수는 기본 실행 권한이 닫혀 있다(2026-11-16). 앱에서 부를 함수는 `grant execute ... to authenticated` 를 꼭 쓴다. 트리거 함수는 권한을 주지 않는다.
-- DB 를 바꾼 뒤 `npx supabase db advisors --remote --type security` 로 보안 점검을 돌린다.
+- DB 를 바꾼 뒤 `npx supabase db advisors --remote --type security`(개발 DB)로 보안 점검을 돌린다. 운영에 적용한 뒤에는 `--remote=otbegcnauueufxlrsxqo` 로 한 번 더 돌린다.
 - 사용자는 **성인 보호자**만. 아이 정보는 **출생 연월(월령 계산용)** 만 받는다. 아이 실명·사진·건강 정보는 받지 않는다.
 - 동네는 동 단위까지만 저장하고, 정확한 주소는 배송이 필요한 주문 때만 받는다.
 - 구매자 웹에 **회원 탈퇴** 기능과 **게시글·채팅 신고/차단** 기능을 둔다.

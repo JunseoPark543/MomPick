@@ -7,6 +7,11 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.2"
+  }
   public: {
     Tables: {
       admin_actions: {
@@ -1746,6 +1751,7 @@ export type Database = {
       }
       used_items: {
         Row: {
+          accident_free: boolean
           agent_request_id: string | null
           buyer_id: string | null
           category: string
@@ -1763,7 +1769,6 @@ export type Database = {
           neighborhood_code: string
           owned_item_id: string | null
           price: number
-          accident_free: boolean
           recall_reviewed: boolean
           safe_pay_available: boolean
           seller_id: string
@@ -1777,6 +1782,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          accident_free?: boolean
           agent_request_id?: string | null
           buyer_id?: string | null
           category: string
@@ -1794,7 +1800,6 @@ export type Database = {
           neighborhood_code: string
           owned_item_id?: string | null
           price: number
-          accident_free?: boolean
           recall_reviewed?: boolean
           safe_pay_available?: boolean
           seller_id?: string
@@ -1807,6 +1812,7 @@ export type Database = {
           usage_period?: string | null
         }
         Update: {
+          accident_free?: boolean
           agent_request_id?: string | null
           buyer_id?: string | null
           category?: string
@@ -1824,7 +1830,6 @@ export type Database = {
           neighborhood_code?: string
           owned_item_id?: string | null
           price?: number
-          accident_free?: boolean
           recall_reviewed?: boolean
           safe_pay_available?: boolean
           seller_id?: string
@@ -1978,72 +1983,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      start_kids_cafe: {
-        Args: { p_name: string; p_branch_name: string; p_manager_name: string; p_manager_phone: string; p_manager_email: string }
-        Returns: string
-      }
-      save_kids_cafe_contact: {
-        Args: { p_cafe: string; p_manager_name: string; p_manager_phone: string; p_manager_email: string; p_emergency_phone: string }
-        Returns: undefined
-      }
-      get_kids_cafe_contact: {
-        Args: { p_cafe: string }
-        Returns: {
-          manager_name: string
-          manager_phone: string
-          manager_email: string
-          emergency_phone: string
-          promotion_terms: string
-          consent_at: string | null
-          review_message: string
-        }[]
-      }
-      submit_kids_cafe: {
-        Args: { p_cafe: string; p_agree_privacy: boolean; p_agree_photos: boolean; p_agree_truth: boolean }
-        Returns: undefined
-      }
-      confirm_kids_cafe: { Args: { p_cafe: string }; Returns: undefined }
-      can_submit_kids_cafe_documents: { Args: { p_cafe: string }; Returns: boolean }
-      is_kids_cafe_member: { Args: { p_cafe: string }; Returns: boolean }
-      kids_cafe_is_open: {
-        Args: {
-          p_status: string
-          p_inspection: string
-          p_inspection_until: string
-          p_insurance: string
-          p_insurance_until: string
-          p_seller: string
-        }
-        Returns: boolean
-      }
-      kids_cafe_photo_allowed: { Args: { p_name: string; p_action: string }; Returns: boolean }
-      kids_cafe_document_allowed: { Args: { p_name: string; p_action: string }; Returns: boolean }
-      manage_partner_guide: {
-        Args: { p_name: string; p_district: string; p_notice: string; p_offer: string; p_id?: string; p_active?: boolean }
-        Returns: string
-      }
-      open_partner_guide: {
-        Args: { p_id: string }
-        Returns: { name: string; district: string; notice: string; offer: string; used_at: string | null }[]
-      }
-      record_member_week: { Args: { p_partner?: string }; Returns: undefined }
-      use_partner_offer: { Args: { p_id: string }; Returns: string }
-      partner_dashboard: { Args: never; Returns: Json }
       active_trade_holds: {
-        Args: never
-        Returns: { member_id: string; nickname: string | null; expires_at: string; note: string }[]
-      }
-      release_trade_hold: {
-        Args: { p_member: string; p_until: string; p_note: string }
-        Returns: undefined
-      }
-      trade_report_context: {
-        Args: { p_report_id: string }
-        Returns: { nickname: string | null; reporter_count: number; held_until: string | null; excerpts: Json }[]
-      }
-      manage_trade_hold: {
-        Args: { p_report_id: string; p_note: string; p_days: number }
-        Returns: undefined
+        Args: Record<PropertyKey, never>
+        Returns: {
+          expires_at: string
+          member_id: string
+          nickname: string
+          note: string
+        }[]
       }
       apply_perk: { Args: { p_perk: string }; Returns: undefined }
       apply_seller: {
@@ -2058,6 +2005,10 @@ export type Database = {
       }
       can_manage_product_folder: { Args: { folder: string }; Returns: boolean }
       can_report_chat_room: { Args: { p_room: string }; Returns: boolean }
+      can_submit_kids_cafe_documents: {
+        Args: { p_cafe: string }
+        Returns: boolean
+      }
       cancel_sterilization: { Args: { p_id: string }; Returns: undefined }
       cancel_subscription: { Args: { p_id: string }; Returns: undefined }
       change_used_insights: {
@@ -2101,6 +2052,7 @@ export type Database = {
         Args: { p_coupon_id?: string; p_method: string; p_room_id: string }
         Returns: number
       }
+      confirm_kids_cafe: { Args: { p_cafe: string }; Returns: undefined }
       confirm_used_trade_price: {
         Args: { p_amount: number; p_item_id: string }
         Returns: undefined
@@ -2124,6 +2076,18 @@ export type Database = {
         Args: { p_brand: string; p_category: string; p_model: string }
         Returns: string
       }
+      get_kids_cafe_contact: {
+        Args: { p_cafe: string }
+        Returns: {
+          consent_at: string
+          emergency_phone: string
+          manager_email: string
+          manager_name: string
+          manager_phone: string
+          promotion_terms: string
+          review_message: string
+        }[]
+      }
       get_my_used_trade_prices: {
         Args: { p_item_ids: string[] }
         Returns: {
@@ -2145,9 +2109,29 @@ export type Database = {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_api_request: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_block_between: { Args: { a: string; b: string }; Returns: boolean }
+      is_kids_cafe_member: { Args: { p_cafe: string }; Returns: boolean }
       is_order_seller: { Args: { p_order: string }; Returns: boolean }
       is_seller_member: { Args: { p_seller: string }; Returns: boolean }
       is_seller_owner: { Args: { p_seller: string }; Returns: boolean }
+      kids_cafe_document_allowed: {
+        Args: { p_action: string; p_name: string }
+        Returns: boolean
+      }
+      kids_cafe_is_open: {
+        Args: {
+          p_inspection: string
+          p_inspection_until: string
+          p_insurance: string
+          p_insurance_until: string
+          p_seller: string
+          p_status: string
+        }
+        Returns: boolean
+      }
+      kids_cafe_photo_allowed: {
+        Args: { p_action: string; p_name: string }
+        Returns: boolean
+      }
       list_owned_items: {
         Args: { p_filter: string; p_limit: number; p_offset: number }
         Returns: {
@@ -2177,8 +2161,34 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      manage_partner_guide: {
+        Args: {
+          p_active?: boolean
+          p_district: string
+          p_id?: string
+          p_name: string
+          p_notice: string
+          p_offer: string
+        }
+        Returns: string
+      }
+      manage_trade_hold: {
+        Args: { p_days: number; p_note: string; p_report_id: string }
+        Returns: undefined
+      }
       member_level: { Args: { uid: string }; Returns: number }
       member_metrics: { Args: { uid: string }; Returns: Json }
+      open_partner_guide: {
+        Args: { p_id: string }
+        Returns: {
+          district: string
+          name: string
+          notice: string
+          offer: string
+          used_at: string
+        }[]
+      }
+      partner_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
       place_order: {
         Args: {
           p_address: string
@@ -2195,6 +2205,7 @@ export type Database = {
         Args: { p_amount: number; p_item_id: string }
         Returns: undefined
       }
+      record_member_week: { Args: { p_partner?: string }; Returns: undefined }
       record_used_analysis_metric: {
         Args: {
           p_cost?: number
@@ -2216,6 +2227,10 @@ export type Database = {
         Returns: undefined
       }
       refresh_my_level: { Args: Record<PropertyKey, never>; Returns: Json }
+      release_trade_hold: {
+        Args: { p_member: string; p_note: string; p_until: string }
+        Returns: undefined
+      }
       request_sterilization: {
         Args: {
           p_address: string
@@ -2249,6 +2264,16 @@ export type Database = {
         Args: { p_answer: string; p_id: string }
         Returns: undefined
       }
+      save_kids_cafe_contact: {
+        Args: {
+          p_cafe: string
+          p_emergency_phone: string
+          p_manager_email: string
+          p_manager_name: string
+          p_manager_phone: string
+        }
+        Returns: undefined
+      }
       save_owned_item: {
         Args: {
           p_create: boolean
@@ -2265,6 +2290,25 @@ export type Database = {
         Args: { fallback: number; setting_key: string }
         Returns: number
       }
+      start_kids_cafe: {
+        Args: {
+          p_branch_name: string
+          p_manager_email: string
+          p_manager_name: string
+          p_manager_phone: string
+          p_name: string
+        }
+        Returns: string
+      }
+      submit_kids_cafe: {
+        Args: {
+          p_agree_photos: boolean
+          p_agree_privacy: boolean
+          p_agree_truth: boolean
+          p_cafe: string
+        }
+        Returns: undefined
+      }
       subscribe_product: {
         Args: {
           p_address: string
@@ -2276,6 +2320,15 @@ export type Database = {
           p_recipient_phone: string
         }
         Returns: string
+      }
+      trade_report_context: {
+        Args: { p_report_id: string }
+        Returns: {
+          excerpts: Json
+          held_until: string
+          nickname: string
+          reporter_count: number
+        }[]
       }
       use_coupon: {
         Args: {
@@ -2305,6 +2358,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      use_partner_offer: { Args: { p_id: string }; Returns: string }
       web_activity_summary: {
         Args: Record<PropertyKey, never>
         Returns: {

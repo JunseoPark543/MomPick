@@ -22,6 +22,11 @@ const env = Object.fromEntries(
 );
 const URL = env.EXPO_PUBLIC_SUPABASE_URL;
 const KEY = env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+// 예시 데이터는 개발 DB에만 넣는다. 운영 DB에 가짜 회원·글이 들어가지 않게 막는다.
+if (URL?.includes('otbegcnauueufxlrsxqo')) {
+  console.error('❌ 운영 DB에는 예시 데이터를 넣지 않아요. apps/mobile/.env.local 을 개발 DB로 바꿔 주세요.');
+  process.exit(1);
+}
 
 // 가짜 회원 비밀번호는 처음 한 번 만들어 이 컴퓨터에만 저장한다 (Git 제외)
 const accountsFile = path.join(here, 'seed-accounts.local.json');
@@ -157,13 +162,17 @@ async function main() {
     const itemIds = [];
     for (const item of SEED_USED_ITEMS) {
       const seller = users[item.seller];
-      const imagePath = `${seller.id}/seed-${item.image}.jpg`;
       const file = fs.readFileSync(path.join(here, 'seed-images', `${item.image}.jpg`));
-      // 덮어쓰기는 허용되지 않으므로, 이미 올라가 있으면 그대로 쓴다
-      const uploaded = await seller.client.storage.from('used-images').upload(imagePath, file, { contentType: 'image/jpeg' });
-      if (uploaded.error && !/exists|Duplicate/i.test(uploaded.error.message)) {
-        throw new Error(`사진 ${item.image}: ${uploaded.error.message}`);
+      // 앱과 같이 사진 확인 함수로 올린다 (저장소 직접 쓰기는 막혀 있다). 저장 경로는 서버가 정한다.
+      // Buffer 를 그대로 넘기면 JSON 글자로 바뀌므로 ArrayBuffer 로 보낸다
+      const uploaded = await seller.client.functions.invoke('upload-used-photo', {
+        body: file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+        headers: { 'Content-Type': 'image/jpeg' },
+      });
+      if (uploaded.error || typeof uploaded.data?.path !== 'string') {
+        throw new Error(`사진 ${item.image}: ${uploaded.error?.message ?? '저장 경로 없음'}`);
       }
+      const imagePath = uploaded.data.path;
       const row = must(
         await seller.client
           .from('used_items')
@@ -175,7 +184,10 @@ async function main() {
             size: item.size,
             usage_period: item.usage,
             description: item.description,
-            safe_pay_available: true,
+            safe_pay_available: false,
+            // 카시트·수유용품은 리콜·사용 기간(카시트는 사고 이력까지) 확인을 해야 등록된다
+            recall_reviewed: ['carseat', 'feeding'].includes(item.category),
+            accident_free: item.category === 'carseat',
             image_paths: [imagePath],
           })
           .select('id')

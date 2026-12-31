@@ -1,11 +1,44 @@
 # 배포·DB 작업 방법
 
+## 개발 서버와 운영 서버 (2026-12-31)
+
+|  | 개발 서버 | 운영 서버 |
+|---|---|---|
+| Git 브랜치 | `dev` (AI가 작업 후 바로 푸시) | `main` (사용자가 요청할 때만) |
+| 대표 페이지 | `https://dev.mompik.com` | `https://mompik.com` |
+| 구매자 웹 | `https://dev-app.mompik.com` | `https://app.mompik.com` |
+| 판매자 웹 | `https://dev-seller.mompik.com` | `https://seller.mompik.com` |
+| 관리자 웹 | `https://dev-admin.mompik.com` | `https://admin.mompik.com` |
+| Supabase | MomPick-dev `yryhjpbudqzgtixeuiff` (서울) | MomPick `otbegcnauueufxlrsxqo` (시드니) |
+| Vercel 환경 변수 | Preview (모든 브랜치 미리보기) | Production |
+| PC 개발 서버 | `.env.local` = 개발 DB | 사용 안 함 |
+
+**개발 주소 보호**: Vercel Standard Protection 으로 사장님 Vercel 계정에 로그인해야 열린다. 폰에서도 Vercel 에 한 번 로그인해 두면 된다. 검색엔진에도 노출되지 않는다.
+
+**작업 순서**
+1. AI는 `dev` 에서 작업하고, 기능 하나를 끝내면 로컬 검증 → 커밋 → `git push origin dev`. DB 변경이 있으면 푸시 전에 `npm run db:push:dev`.
+2. Vercel 이 4개 개발 주소를 다시 만든다(1~3분). 사용자가 개발 주소에서 확인한다.
+3. 사용자가 "운영 배포해 줘"라고 하면:
+   1. `npm run db:status:prod` 로 운영에 없는 SQL 을 확인한다. 있으면 사용자에게 알리고 `npm run db:push:prod`, 그다음 `npx supabase db advisors --remote=otbegcnauueufxlrsxqo --type security`. 새 서버 함수가 있으면 `npx supabase functions deploy <이름> --remote=otbegcnauueufxlrsxqo`.
+   2. `git switch main && git merge --ff-only dev && git push origin main && git switch dev`. 빨리 감기(ff-only)가 안 되면 멈추고 사용자에게 알린다.
+   3. 운영 주소 4곳을 열어 확인한다.
+- 날짜별 적용 순서(아래 12-29, 12-22 절)는 "운영 반영" 단계에서 그대로 따른다. 개발 DB 에는 이미 모두 적용돼 있다.
+
+**개발 DB 에 해 둔 것 (2026-12-31)**
+- 마이그레이션 43개 전부(운영에 아직 없는 `20261222050300`~`050600`, `20261229100000` 포함), 서버 함수 `upload-used-photo`·`analyze-used-photo`·`ulbebe-agent`, `npm run seed` 예시 회원 15명·글 27개·중고 매물 12개·채팅 3개. 예시 회원 비밀번호는 `scripts/seed-accounts.local.json`(Git 제외).
+- 로그인 설정은 `supabase/config.toml` 의 `[remotes.dev]` 칸을 `npx supabase config push --remote=yryhjpbudqzgtixeuiff` 로 적용했다 (가입 메일 확인 끔·비밀번호 8자 이상 등 운영과 같게, 돌아올 주소만 개발 주소). 운영 로그인 설정은 이 파일로 덮어쓰지 않는다.
+- **하지 않은 것**: 인스타그램 함수·비밀 값·예약 연결(`instagram_dm_scheduler_secret.project_ref` 는 NULL — 같은 DM 이 두 번 나가지 않게). Gemini 키(사진 분석·울베베 AI 는 개발 서버에서 동작하지 않음). 관리자 계정(개발 DB `admin_users` 에 따로 넣어야 한다).
+- DB 비밀번호는 저장소 밖 `%USERPROFILE%\.mompick-secrets\dev-db-password.txt`. 대시보드에서 언제든 재설정할 수 있다.
+- 무료 요금제라 7일 동안 요청이 없으면 일시 정지된다. Supabase 대시보드에서 Restore 를 누르면 다시 켜진다.
+
+**가비아 DNS (개발 주소)**: 아래 "도메인" 절의 표에 함께 적는다.
+
 ## 2026-12-29 키즈카페 입점 적용 순서
 
 판매자 웹(`seller.mompik.com`)과 관리자 웹(`admin.mompik.com`의 대시보드·키즈카페 입점)이 새 키즈카페 표·함수·저장소를 쓴다. **DB를 먼저, 웹을 나중에** 올린다. 웹만 먼저 올라가면 가입한 업체의 신청 현황·신청서와 관리자 대시보드가 열리지 않는다. 아래 12-22 변경이 아직 운영에 없으면 그 순서를 먼저 따른다.
 
-1. `npm run db:status`로 운영에 없는 SQL을 확인한다. 사용자에게 알린 뒤 `npm run db:push`로 `20261229100000_kids_cafes.sql`을 적용한다 (업체 종류 칸 추가, 키즈카페 3개 표, 비공개 저장소 2개, 키즈카페 업체의 상품 등록 차단).
-2. `npx supabase db advisors --remote --type security`를 돌리고, `npm run db:types`로 손으로 더한 타입을 실제 타입으로 바꾼다.
+1. `npm run db:status:prod`로 운영에 없는 SQL을 확인한다. 사용자에게 알린 뒤 `npm run db:push:prod`로 `20261229100000_kids_cafes.sql`을 적용한다 (업체 종류 칸 추가, 키즈카페 3개 표, 비공개 저장소 2개, 키즈카페 업체의 상품 등록 차단).
+2. `npx supabase db advisors --remote=otbegcnauueufxlrsxqo --type security`를 돌리고, `npm run db:types`로 손으로 더한 타입을 실제 타입으로 바꾼다.
 3. 그다음 GitHub `main`에 올려 판매자·관리자 웹을 배포한다. 구매자 웹은 표가 없으면 제휴 키즈카페 영역만 숨기므로 순서에 묶이지 않지만, 같은 푸시로 함께 올라간다. 기존 상품 판매 업체도 판매 메뉴 대신 입점 현황으로 이동한다 (`packages/shared/src/launch.ts`의 `isSellerCommerceEnabled`).
 4. 운영에서 시험 계정으로 신청서 시작→제출까지 확인하고, 관리자 웹 `키즈카페 입점`에서 보이는지 본 뒤 시험 업체는 보완 요청으로 돌려 두거나 지운다. 공개하지 않는다. 실제 업체 정보·가상 업체를 운영 DB에 넣지 않는다.
 
@@ -18,12 +51,13 @@
 1. 운영과 분리한 Supabase에서 먼저 시험한다. 운영의 현재 버전과 DB 백업·복구 방법을 확인한다. 인증 설정 전체를 로컬 파일로 덮어쓰지 않는다. 이메일 발송 환경과 확인 링크 허용 주소에 구매자 `https://app.mompik.com/login`과 판매자 `https://seller.mompik.com/login`을 검토한다. 가입 메일 확인, 비밀번호 정책·유출 비밀번호 차단, 로그인 시도 제한은 호스팅 설정에서 별도로 확인한다.
 2. **관리자 잠금 방지**를 위해 TOTP 등록 및 확인을 먼저 켠다. 관리자 웹 미리보기로 기존 관리자 계정의 첫 등록과 재로그인을 확인한다. 계정 소유 확인과 복구 권한을 가진 담당자를 정한다. 기기를 잃으면 소유 확인 후 권한 있는 담당자가 기존 세션과 분실 기기의 등록을 해제하고 새 기기를 등록하도록 한다. 처리 담당자와 시각을 남긴다. QR·비밀값·6자리 번호는 보관하거나 공유하지 않는다. [Supabase TOTP 안내](https://supabase.com/docs/guides/auth/auth-mfa/totp)를 참고한다.
 3. 사진 함수 `upload-used-photo`, `analyze-used-photo`, `ulbebe-agent`를 로그인 확인이 켜진 상태로 각각 배포한다. 기존 AI 공개 설정은 유지한다. 새 함수는 서버 환경의 키로 검사를 통과한 JPEG만 회원 폴더에 저장한다. 간단한 사물 사진으로 저장·조회·본인 삭제와 임의의 직접 업로드 차단을 확인한다. 최종 차단은 050500 적용 후 동작한다.
-4. DB와 웹 버전을 함께 전환할 시간을 정한다. `npm run db:status`로 누락 이력을 대조한다. 이번 SQL은 20261222의 050100 무료 직거래, 050200 신고 검토, 050300 관리자 2단계, 050400 제휴, 050500 사진 직접 쓰기 차단, 050600 별도 해제·비공개 권한 순이다. 사진 등록 공백을 피하려면 앞 네 파일까지 담은 별도 배포 작업본에서 우선 적용하고 구매자 웹 교체 직후 마지막 두 파일을 적용하거나, 점검 시간에 전부 전환한다. 적용 이력 자체를 고치지 않는다.
-5. `npm run db:types`로 실제 타입을 다시 만들고 로컬에서 추가한 함수·칼럼과 대조한다. `npx supabase db advisors --remote --type security`와 [검사표](LAUNCH_CHECK.md)를 재실행한다. 4개 웹의 관리자 로그인, 매물·채팅·신고와 사진, 제휴 QR을 확인한다. 이전 버전으로의 복구도 DB·함수와 웹을 함께 검토한다. 관리자 2단계 확인을 우회하거나 기존 회원 기록을 지우지 않는다.
+4. DB와 웹 버전을 함께 전환할 시간을 정한다. `npm run db:status:prod`로 누락 이력을 대조한다. 이번 SQL은 20261222의 050100 무료 직거래, 050200 신고 검토, 050300 관리자 2단계, 050400 제휴, 050500 사진 직접 쓰기 차단, 050600 별도 해제·비공개 권한 순이다. 사진 등록 공백을 피하려면 앞 네 파일까지 담은 별도 배포 작업본에서 우선 적용하고 구매자 웹 교체 직후 마지막 두 파일을 적용하거나, 점검 시간에 전부 전환한다. 적용 이력 자체를 고치지 않는다.
+5. `npm run db:types`로 실제 타입을 다시 만들고 로컬에서 추가한 함수·칼럼과 대조한다. `npx supabase db advisors --remote=otbegcnauueufxlrsxqo --type security`와 [검사표](LAUNCH_CHECK.md)를 재실행한다. 4개 웹의 관리자 로그인, 매물·채팅·신고와 사진, 제휴 QR을 확인한다. 이전 버전으로의 복구도 DB·함수와 웹을 함께 검토한다. 관리자 2단계 확인을 우회하거나 기존 회원 기록을 지우지 않는다.
 
 ## 계정·프로젝트
 - **과거 Expo(EAS) 프로젝트** `@koreawnstj12abc/mompick` (projectId `ee67da75-47f0-4a1d-b85e-c50bc9309e90`) — https://expo.dev/accounts/koreawnstj12abc/projects/mompick
-- **Supabase 프로젝트**: MomPick, ref `otbegcnauueufxlrsxqo`, 리전 ap-southeast-2(시드니). CLI 는 맨 위 폴더에서 이미 연결됨 (`supabase/.temp/project-ref`).
+- **Supabase 운영 프로젝트**: MomPick, ref `otbegcnauueufxlrsxqo`, 리전 ap-southeast-2(시드니).
+- **Supabase 개발 프로젝트** (2026-12-31): MomPick-dev, ref `yryhjpbudqzgtixeuiff`, 리전 ap-northeast-2(서울). CLI 의 기본 연결(`supabase/.temp/project-ref`)은 **개발** 프로젝트다.
 - **GitHub**: https://github.com/JunseoPark543/MomPick (main 브랜치)
 
 ## 도메인 (mompik.com, 2026-11-16 가비아에서 구매, 네임서버는 가비아 기본)
@@ -53,15 +87,16 @@
 - Vercel 무료(Hobby) 요금제는 **비상업용**이 조건이다. 정식 서비스(수익 발생) 전에는 Pro 로 바꾼다.
 
 ## 비밀 값 위치
-- `apps/mobile/.env.local`에 구매자 웹의 공개 값 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 둔다. 형식은 `apps/mobile/.env.example`을 참고한다.
+- `apps/mobile/.env.local`에 구매자 웹의 공개 값 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 둔다. 형식은 `apps/mobile/.env.example`을 참고한다. **2026-12-31부터 PC의 `.env.local`(구매자·판매자·관리자)은 개발 DB 값**이다. 운영 값은 Vercel Production 환경 변수에만 있다. 바꾸기 전 파일은 저장소 밖 `%USERPROFILE%\.mompick-secrets\env-backup-2026-12-31\`에 있다.
 - DB 비밀번호·secret 키는 앱 환경 변수에 넣지 않는다. CLI 로컬 인증 정보·저장소 밖에서만 관리한다.
 - `apps/mobile/.env.local` 의 과거 `SUPABASE_PW` 줄 삭제 여부는 아직 사용자 확인 필요(`docs/BACKLOG.md`). 이 파일의 비밀 값은 출력하거나 커밋하지 않는다.
 
 ## DB 변경 (맨 위 폴더에서)
 1. `supabase/migrations/<YYYYMMDDHHMMSS>_설명.sql` 새 파일 작성 (RLS·권한 포함)
-2. `npm run db:push` — 운영 DB 에 적용 (**먼저 사용자에게 알림**)
-3. `npm run db:types` — `packages/shared/src/database.types.ts` 다시 만들기
-4. `npm run db:status` — 적용 기록 확인
+2. `npm run db:push:dev` — 개발 DB 에 적용하고 `npx supabase db advisors --remote --type security` 로 점검
+3. `npm run db:types` — 개발 DB 기준으로 `packages/shared/src/database.types.ts` 다시 만들기
+4. `npm run db:status:dev` / `db:status:prod` — 적용 기록 확인
+5. 운영 배포 때 `npm run db:push:prod` — 운영 DB 에 적용 (**먼저 사용자에게 알림**). 순서는 위 "개발 서버와 운영 서버"
 - 01~11 번은 대시보드에서 수동 적용 후 `supabase migration repair --status applied` 로 기록함 (2026-11-16).
 
 ## 구매자 웹 (`apps/mobile`)
@@ -108,7 +143,7 @@
   ```
 - **Vercel 배포 완료**: 프로젝트 `mompik-admin`, Root Directory `apps/admin`, 주소 https://admin.mompik.com. GitHub `main` 자동 배포.
 - 관리자 로그인·검증용 업체 반려는 사용자 확인 완료(2026-11-16). 작업 기록 누락 수정(`20261116131456`) 운영 적용 완료. 이전 누락 기록은 복원하지 않으며 이후 변경부터 기록한다.
-- 작업 기록 회귀 검사: `npx supabase db query --remote --file scripts/check-admin-actions.sql --yes`. 실행 전 운영 DB 검사임을 사용자에게 알린다. 등록된 관리자와 검증용 업체 대표가 필요하며, 관리자 변경 기록·변경 전후 값·일반 회원 권한을 검사하고 마지막에 시험 변경과 기록을 모두 원복한다.
+- 작업 기록 회귀 검사: `npx supabase db query --remote --file scripts/check-admin-actions.sql --yes` (`--remote` 만 쓰면 개발 DB). 운영 DB에서 돌릴 때는 `--remote=otbegcnauueufxlrsxqo` 로 바꾸고 실행 전 사용자에게 알린다. 등록된 관리자와 검증용 업체 대표가 필요하며, 관리자 변경 기록·변경 전후 값·일반 회원 권한을 검사하고 마지막에 시험 변경과 기록을 모두 원복한다.
 
 ### Meta 개발자 초기 설정
 
@@ -136,6 +171,8 @@
 - [Supabase 예약 실행](https://supabase.com/docs/guides/functions/schedule-functions)에 사용하는 주소는 각 DB의 프로젝트 참조값이 설정된 뒤에만 생성된다. 서명은 작업별로 2분간 유효하다. 예약 요청은 서명만 전달하며 장기 비밀값을 대기열에 넣지 않는다. 운영 DB를 복제할 때는 예약 작업을 먼저 중단하고 대상 참조값과 서명용 비밀을 초기화한다.
 
 #### 새 환경에 적용하는 순서와 운영 스위치
+
+> 2026-12-31부터 CLI 기본 연결은 개발 DB다. 아래 명령을 운영에 쓸 때는 `--remote` 를 `--remote=otbegcnauueufxlrsxqo` 로 바꾸고, `supabase functions deploy`·`supabase secrets set` 에도 같은 값을 붙인다. 인스타그램은 개발 DB에 연결하지 않는다.
 
 1. `supabase migration list --remote`와 `supabase db push --remote --include-all --dry-run`으로 대기 변경과 순서를 확인한다. 이전 예약 SQL을 이미 사용한 환경에는 새 주소 칸과 서명 함수가 별도로 필요하다.
 2. 변경을 검토한 뒤 `supabase db push --remote --include-all`로 적용하고 `supabase db advisors --remote --type security`로 확인한다. 초기 `project_ref`는 비어 있어 예약 서버를 호출하지 않는다. 관리자만 스위치를 바꿀 수 있고, 서버가 활성화 시각과 마지막 예약 처리 시각을 관리한다.
