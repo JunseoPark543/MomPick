@@ -125,7 +125,7 @@ function ApplyLink({ className = "", primary = false }: { className?: string; pr
     return <p className={`text-[17px] font-semibold text-muted ${className}`}>입점 신청 화면을 준비하고 있어요</p>;
   }
   const appearance = primary
-    ? "inline-flex min-h-13 items-center justify-center rounded-full bg-brand px-6 text-[17px] font-bold text-foreground transition-colors hover:bg-brand/85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground"
+    ? "inline-flex min-h-13 items-center justify-center rounded-full border border-brand/35 bg-brand/10 px-6 text-[17px] font-bold text-foreground transition-colors hover:bg-brand/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
     : "inline-block text-[17px] font-semibold text-brand hover:underline";
   return (
     <a href={SELLER_SIGNUP_URL} className={`${appearance} ${className}`}>
