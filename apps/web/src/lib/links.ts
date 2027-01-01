@@ -8,3 +8,6 @@ export const SELLER_SIGNUP_URL = process.env.NEXT_PUBLIC_SELLER_SIGNUP_URL || ""
 
 export const TERMS_URL = `${APP_WEB_URL}/legal/terms`;
 export const PRIVACY_URL = `${APP_WEB_URL}/legal/privacy`;
+
+// 입점 신청서를 받는 이메일. 신청서 화면(/partners/apply)과 약관에 쓴다.
+export const PARTNER_EMAIL = "mompik2026@gmail.com";

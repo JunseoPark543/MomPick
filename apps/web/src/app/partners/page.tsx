@@ -5,7 +5,6 @@ import { KIDS_CAFE_NOTICES } from "@mompick/shared";
 
 import PartnerVisitTracker from "@/components/PartnerVisitTracker";
 import TypingWord from "@/components/TypingWord";
-import { SELLER_SIGNUP_URL } from "@/lib/links";
 import { photo } from "@/lib/photos";
 
 export const metadata: Metadata = {
@@ -31,10 +30,10 @@ const WHY = [
 ];
 
 const STEPS = [
-  { title: "가입하고 신청서 작성", text: "담당자 이메일로 가입한 뒤 업종을 고르고 업체 정보·요금·영업시간·사진을 단계별로 적어요. 중간에 저장할 수 있어요." },
-  { title: "운영팀 검토", text: "맘픽 운영팀이 신청 내용을 읽고 입점을 확정하거나, 고칠 부분을 신청 현황 화면으로 안내해요." },
-  { title: "서류와 페이지 확인", text: "입점이 확정되면 업종에 맞는 서류를 올리고, 부모에게 보일 완성 페이지를 확인해요." },
-  { title: "맘픽에 공개", text: "운영팀이 서류의 상호·주소·만료일을 신청 내용과 대조한 뒤 부모에게 공개해요." },
+  { title: "신청서 작성", text: "업종을 고르고 업체 정보·환불 안내를 적은 뒤 필요한 동의 항목을 확인해요." },
+  { title: "메일로 보내기", text: "만들어진 신청서를 복사해 메일에 붙여 넣고, 준비한 서류를 첨부해 보내요." },
+  { title: "운영팀 검토", text: "영업일 7일 안에 확인해요. 보완이 필요하면 14일 안에 다시 보내 주세요." },
+  { title: "승인과 공개", text: "승인 메일을 받고 소개 내용을 확인하면, 맘픽 오픈 일정에 맞춰 부모에게 공개돼요." },
 ];
 
 const PREPARE = [
@@ -117,7 +116,7 @@ export default function PartnersPage() {
         </div>
         <div className="mt-14 max-w-[680px] space-y-2 text-[15px] leading-[1.7] text-sub">
           <p>{KIDS_CAFE_NOTICES.role} 안전 정보는 업체가 제출한 서류를 기준으로 보여 주며, 맘픽이 시설과 상품의 안전을 보증하지는 않아요.</p>
-          <p>서류 사본은 주민등록번호 뒷자리를 가리고 올려 주세요.</p>
+          <p>서류 사본은 주민등록번호 뒷자리를 가리고 보내 주세요.</p>
         </div>
         <ApplyLink className="mt-10" />
       </section>
@@ -125,16 +124,13 @@ export default function PartnersPage() {
   );
 }
 
-// 판매자 웹(업체 입점 신청, 새 창으로 열림) 주소가 없으면 "준비 중"으로 보인다 (주소는 lib/links.ts)
+// 입점 신청서(/partners/apply)는 새 창으로 열어 이 안내 페이지가 그대로 남게 한다
 function ApplyLink({ className = "", primary = false }: { className?: string; primary?: boolean }) {
-  if (!SELLER_SIGNUP_URL) {
-    return <p className={`text-[17px] font-semibold text-muted ${className}`}>입점 신청 화면을 준비하고 있어요</p>;
-  }
   const appearance = primary
     ? "inline-flex min-h-13 items-center justify-center rounded-full border border-brand/35 bg-brand/10 px-6 text-[17px] font-bold text-foreground transition-colors hover:bg-brand/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
     : "inline-block text-[17px] font-semibold text-brand hover:underline";
   return (
-    <a href={SELLER_SIGNUP_URL} target="_blank" rel="noopener noreferrer" className={`${appearance} ${className}`}>
+    <a href="/partners/apply" target="_blank" rel="noopener noreferrer" className={`${appearance} ${className}`}>
       입점 신청하기 ↗
     </a>
   );
