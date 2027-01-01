@@ -24,7 +24,7 @@ export default function ServiceRow({ title, href, description, visual, children 
     <section className="border-t border-line py-16 md:py-24">
       <div className="grid items-center gap-10 md:grid-cols-[1fr_1.1fr] md:gap-16">
         <div>
-          <h3 className="text-[28px] font-bold leading-snug md:text-[34px]">
+          <h2 className="text-[28px] font-bold leading-snug md:text-[34px]">
             {href ? (
               <a href={href} className="hover:underline">
                 {heading}
@@ -32,7 +32,7 @@ export default function ServiceRow({ title, href, description, visual, children 
             ) : (
               heading
             )}
-          </h3>
+          </h2>
           <p className="mt-5 max-w-[420px] text-[17px] leading-[1.75] text-sub">{description}</p>
           {children}
         </div>

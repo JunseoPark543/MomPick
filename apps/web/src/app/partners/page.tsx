@@ -2,56 +2,71 @@ import type { Metadata } from "next";
 import Image from "next/image";
 
 import PartnerVisitTracker from "@/components/PartnerVisitTracker";
-import { SELLER_SIGNUP_URL } from "@/lib/links";
+import TypingWord from "@/components/TypingWord";
 import { photo } from "@/lib/photos";
 
 export const metadata: Metadata = {
-  title: "맘픽 입점 안내 — 0~24개월 부모가 모이는 곳에서 판매하세요",
-  description: "이유식·육아용품 브랜드와 업체를 위한 맘픽 입점 안내. 입점 신청부터 상품 등록, 주문·배송 관리까지.",
+  title: "맘픽 입점 안내",
+  description: "키즈카페·이유식·유아용품·사진관·체험 업체의 맘픽 입점 신청 절차와 준비할 것을 안내합니다.",
 };
+
+const BUSINESS_WORDS = ["키즈카페", "이유식", "유아용품", "완구", "의류", "사진관", "체험"];
 
 const WHY = [
   {
-    title: "꼭 필요한 고객이 모인 곳",
-    text: "맘픽 회원은 0~24개월 아이를 키우는 보호자예요. 아이 월령과 동네를 바탕으로 지금 필요한 상품을 만나게 돼요.",
+    title: "월령과 동네로 찾는 부모",
+    text: "맘픽 회원은 어린 아이를 키우는 보호자예요. 동네와 아이 월령에 맞는 업체를 찾아요.",
   },
   {
-    title: "상품별 정기 구독 설정",
-    text: "이유식이나 기저귀처럼 자주 사는 상품은 정기 구독을 받을지 미리 정할 수 있어요.",
+    title: "업종 상관없이 한 번에 신청",
+    text: "키즈카페·놀이공간, 이유식·유아 식품, 유아용품·완구·의류, 사진관·체험까지 같은 신청서로 접수해요.",
   },
   {
-    title: "오늘의 특가",
-    text: "판매자 센터에서 상품별로 특가 가격과 기간을 제안할 수 있어요.",
+    title: "예약과 결제는 업체에서 그대로",
+    text: "맘픽은 업체 정보를 소개해요. 예약 링크와 전화가 업체로 바로 이어지고, 예약·결제·환불은 업체가 맡아요.",
   },
 ];
 
 const STEPS = [
-  { title: "판매자 회원가입", text: "담당자 이메일로 맘픽 판매자 센터에 가입해요." },
-  { title: "입점 신청", text: "업체 이름·소개와 연락처를 적어 신청해요." },
-  { title: "운영팀 확인", text: "맘픽 운영팀이 신청 내용을 확인하고 승인해요." },
-  { title: "판매 시작", text: "상품과 재고를 올리고, 주문이 오면 배송을 처리해요." },
+  { title: "신청서 작성", text: "업종을 고르고 업체 정보·환불 안내를 적은 뒤 필요한 동의 항목을 확인해요." },
+  { title: "메일로 보내기", text: "만들어진 신청서를 복사해 메일에 붙여 넣고, 준비한 서류를 첨부해 보내요." },
+  { title: "운영팀 검토", text: "영업일 7일 안에 확인해요. 보완이 필요하면 14일 안에 다시 보내 주세요." },
+  { title: "승인과 공개", text: "승인 메일을 받고 소개 내용을 확인하면, 맘픽 오픈 일정에 맞춰 부모에게 공개돼요." },
 ];
 
-const FEATURES = [
-  { title: "상품·재고·특가", text: "사진, 가격, 재고, 정기 구독 여부, 특가 기간을 한 화면에서 관리해요." },
-  { title: "주문·배송", text: "내 상품이 담긴 주문만 모아 보고, 송장을 입력해 발송해요." },
-  { title: "정기 구독", text: "구독 주기와 다음 배송일을 한눈에 확인해요." },
+const PREPARE = [
+  {
+    title: "신청할 때",
+    text: "상호·지점명, 주소, 전화, 예약·판매 링크(있으면), 요금과 기본 이용 시간, 영업시간, 이용 대상 월령, 취소·환불 규정, 사업자 정보, 매장·상품 사진",
+  },
+  {
+    title: "입점이 확정된 뒤",
+    text: "사업자등록증과 업종별 서류. 키즈카페는 업종 신고증·놀이시설 안전검사 합격증·보험증권, 음식을 다루는 업체는 식품 관련 신고증이 필요해요. 사고 발생 시 연락처도 받아요.",
+  },
+  {
+    title: "공개한 뒤",
+    text: "요금과 영업시간은 3개월마다 함께 다시 확인해요. 안전검사·보험처럼 기한이 있는 서류는 끝나기 전에 새로 받아요. 만료일이 지나면 페이지가 잠시 내려가요.",
+  },
 ];
 
 export default function PartnersPage() {
-  const hero = photo("partners", "포장을 마친 육아용품");
+  const hero = photo("kids-cafe", "키즈카페에서 노는 아이");
 
   return (
     <div className="mx-auto max-w-[1100px] px-6">
       <PartnerVisitTracker />
-      <section className="pb-16 pt-20 md:pb-24 md:pt-28">
-        <h1 className="text-[40px] font-bold leading-[1.25] tracking-[-0.03em] md:text-[64px]">
-          아이를 키우는 부모가
-          <br />
-          모이는 곳에서 판매하세요
+      <section id="shop" className="pb-16 pt-20 md:pb-24 md:pt-28">
+        <p className="font-bold text-brand">업체 입점 신청</p>
+        <h1 className="mt-4 text-[32px] font-bold leading-[1.3] tracking-[-0.03em] sm:text-[44px] md:text-[64px]">
+          <span className="sr-only">부모가 먼저 찾는 키즈카페, 이유식, 유아용품, 완구, 의류, 사진관, 체험 입점 신청</span>
+          <span aria-hidden="true">
+            부모가 먼저 찾는
+            <br />
+            <TypingWord words={BUSINESS_WORDS} /> 입점 신청
+          </span>
         </h1>
-        <p className="mt-6 max-w-[560px] text-[18px] leading-[1.75] text-sub md:text-[20px]">
-          이유식, 기저귀, 물티슈, 목욕·수유용품, 장난감까지. 마켓 오픈을 준비하고 있어요. 지금 판매자 센터에서 입점을 신청할 수 있어요.
+        <p className="mt-6 max-w-[600px] text-[18px] leading-[1.75] text-sub md:text-[20px]">
+          키즈카페·놀이공간, 이유식·유아 식품, 유아용품·완구·의류, 사진관·체험 업체의 입점 신청을 받아요. 부모는 맘픽에서 요금·영업시간·이용 기준을 보고, 예약과 결제는 업체의 링크와 전화로 진행해요.
         </p>
         <ApplyLink className="mt-10" primary />
       </section>
@@ -88,34 +103,32 @@ export default function PartnersPage() {
       </section>
 
       <section className="border-t border-line py-16 md:py-24">
-        <h2 className="text-[28px] font-bold leading-snug md:text-[34px]">판매자 센터</h2>
+        <h2 className="text-[28px] font-bold leading-snug md:text-[34px]">준비할 것</h2>
         <div className="mt-14 grid gap-x-10 gap-y-12 md:grid-cols-3">
-          {FEATURES.map((f) => (
+          {PREPARE.map((f) => (
             <div key={f.title}>
               <h3 className="text-[20px] font-bold">{f.title}</h3>
               <p className="mt-3 text-[15px] leading-[1.7] text-sub">{f.text}</p>
             </div>
           ))}
         </div>
-        <p className="mt-14 max-w-[640px] text-[15px] leading-[1.7] text-sub">
-          쿠폰은 업체 부담·분담·플랫폼 부담 중에서 정해 함께 운영해요. 입점 조건과 수수료는 신청 내용을 확인한 뒤 맘픽 운영팀이 따로 안내드려요.
-        </p>
+        <div className="mt-14 max-w-[680px] space-y-2 text-[15px] leading-[1.7] text-sub">
+          <p>맘픽은 업체 정보를 소개해요. 예약·결제·환불은 해당 업체가 맡아요. 안전 정보는 업체가 제출한 서류를 기준으로 보여 주며, 맘픽이 시설과 상품의 안전을 보증하지는 않아요.</p>
+          <p>서류 사본은 주민등록번호 뒷자리를 가리고 보내 주세요.</p>
+        </div>
         <ApplyLink className="mt-10" />
       </section>
     </div>
   );
 }
 
-// 판매자 웹이 배포되기 전에는 "준비 중"으로 보인다 (주소는 lib/links.ts)
+// 입점 신청서(/partners/apply)는 새 창으로 열어 이 안내 페이지가 그대로 남게 한다
 function ApplyLink({ className = "", primary = false }: { className?: string; primary?: boolean }) {
-  if (!SELLER_SIGNUP_URL) {
-    return <p className={`text-[17px] font-semibold text-muted ${className}`}>판매자 센터 오픈 준비 중이에요</p>;
-  }
   const appearance = primary
-    ? "inline-flex min-h-13 items-center justify-center rounded-full bg-brand px-6 text-[17px] font-bold text-foreground transition-colors hover:bg-brand/85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground"
+    ? "inline-flex min-h-13 items-center justify-center rounded-full border border-brand/35 bg-brand/10 px-6 text-[17px] font-bold text-foreground transition-colors hover:bg-brand/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
     : "inline-block text-[17px] font-semibold text-brand hover:underline";
   return (
-    <a href={SELLER_SIGNUP_URL} className={`${appearance} ${className}`}>
+    <a href="/partners/apply" target="_blank" rel="noopener noreferrer" className={`${appearance} ${className}`}>
       입점 신청하기 ↗
     </a>
   );
