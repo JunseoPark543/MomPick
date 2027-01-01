@@ -9,18 +9,18 @@ export const metadata: Metadata = {
 };
 
 const ABOUT = [
-  "맘픽에 상호, 소개, 상품 정보, 주문·예약 링크를 게시합니다.",
-  "주문, 결제, 배송, 환불, A/S는 입점사 채널에서 입점사가 책임집니다.",
-  "원하시면 맘픽 인스타그램·유튜브 홍보에도 자료를 사용합니다.",
+  "맘픽에 상호, 소개, 상품 정보, 주문·예약 링크를 올려요.",
+  "주문, 결제, 배송, 환불, A/S는 입점사 채널에서 입점사가 책임져요.",
+  "원하시면 맘픽 인스타그램·유튜브 홍보에도 자료를 써요.",
 ];
 
 const HOW = [
-  "업종을 고르고 서류를 준비합니다.",
-  "아래 양식을 작성하고 동의 항목을 확인합니다.",
-  "'신청서 만들기'를 누른 뒤 내용을 복사해 메일에 붙여 넣습니다.",
-  "준비한 서류를 메일에 첨부해 보냅니다.",
-  "영업일 7일 안에 확인합니다. 보완 요청을 받으면 14일 안에 보내 주세요.",
-  "승인 메일을 받고 소개 내용을 확인하면, 맘픽 오픈 일정에 맞춰 노출됩니다.",
+  "업종을 고르고 서류를 준비해요.",
+  "아래 양식을 작성하고 동의 항목을 확인해요.",
+  "'신청서 만들기'를 누른 뒤 내용을 복사해 메일에 붙여 넣어요.",
+  "준비한 서류를 메일에 첨부해 보내요.",
+  "영업일 7일 안에 확인해요. 보완 요청을 받으면 14일 안에 보내 주세요.",
+  "승인 메일을 받고 소개 내용을 확인하면, 맘픽 오픈 일정에 맞춰 공개돼요.",
 ];
 
 const TERMS = [
@@ -57,7 +57,7 @@ const END = [
   "접수 확인: 영업일 3일 이내",
   "맘픽 페이지 비공개: 3일 이내",
   "SNS 게시물: 30일 이내 (여러 가게가 나온 영상은 편집 협의)",
-  "종료 전 주문·예약·환불·A/S는 입점사가 끝까지 처리합니다.",
+  "종료 전 주문·예약·환불·A/S는 입점사가 끝까지 처리해요.",
 ];
 
 const sectionClass = "border-t border-line py-14 md:py-20";
@@ -80,7 +80,7 @@ export default function ApplyPage() {
           <span className="rounded-full bg-soft px-3 py-1 text-sub">오픈 준비 중</span>
         </p>
         <p className="mt-6 text-[18px] leading-[1.75] text-sub">
-          맘픽은 웹사이트, 인스타그램, 유튜브를 운영합니다. 웹사이트에 함께할 이유식, 키즈카페, 유아용품 등 육아 관련 가게를 모집합니다.
+          맘픽은 웹사이트, 인스타그램, 유튜브를 운영해요. 웹사이트에 함께할 이유식, 키즈카페, 유아용품 등 육아 관련 가게를 모집해요.
         </p>
         <nav aria-label="신청서 안내" className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-semibold text-sub">
           <a href="#how" className="hover:text-foreground">하는 방법</a>
@@ -154,7 +154,7 @@ export default function ApplyPage() {
       <section id="end" className={`${sectionClass} scroll-mt-8`}>
         <h2 className={h2Class}>입점 종료</h2>
         <p className="mt-8 text-[17px] leading-[1.7] text-sub">
-          위약금 없이 언제든 요청할 수 있습니다. <b className="text-foreground">{PARTNER_EMAIL}</b> 로 제목 <b className="text-foreground">[입점 종료 요청] 상호</b>, 사업자등록번호, 담당자 연락처, 희망 종료일, 삭제 범위를 보내 주세요.
+          위약금 없이 언제든 요청할 수 있어요. <b className="text-foreground">{PARTNER_EMAIL}</b> 로 제목 <b className="text-foreground">[입점 종료 요청] 상호</b>, 사업자등록번호, 담당자 연락처, 희망 종료일, 삭제 범위를 보내 주세요.
         </p>
         <ul className="mt-4 list-disc space-y-2 ps-6 text-[17px] leading-[1.7] text-sub">
           {END.map((t) => (
@@ -164,7 +164,7 @@ export default function ApplyPage() {
       </section>
 
       <p className="border-t border-line py-10 text-[14px] leading-[1.7] text-muted">
-        맘픽은 통신판매의 당사자가 아니며, 상품·서비스의 판매와 책임은 각 입점사에 있습니다.
+        맘픽은 통신판매의 당사자가 아니며, 상품·서비스의 판매와 책임은 각 입점사에 있어요.
         <br />
         문의 {PARTNER_EMAIL}
       </p>

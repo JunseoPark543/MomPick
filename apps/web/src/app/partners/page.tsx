@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 
-import { KIDS_CAFE_NOTICES } from "@mompick/shared";
-
 import PartnerVisitTracker from "@/components/PartnerVisitTracker";
 import TypingWord from "@/components/TypingWord";
 import { photo } from "@/lib/photos";
@@ -115,7 +113,7 @@ export default function PartnersPage() {
           ))}
         </div>
         <div className="mt-14 max-w-[680px] space-y-2 text-[15px] leading-[1.7] text-sub">
-          <p>{KIDS_CAFE_NOTICES.role} 안전 정보는 업체가 제출한 서류를 기준으로 보여 주며, 맘픽이 시설과 상품의 안전을 보증하지는 않아요.</p>
+          <p>맘픽은 업체 정보를 소개해요. 예약·결제·환불은 해당 업체가 맡아요. 안전 정보는 업체가 제출한 서류를 기준으로 보여 주며, 맘픽이 시설과 상품의 안전을 보증하지는 않아요.</p>
           <p>서류 사본은 주민등록번호 뒷자리를 가리고 보내 주세요.</p>
         </div>
         <ApplyLink className="mt-10" />

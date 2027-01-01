@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { PRIVACY_URL, TERMS_URL } from "@/lib/links";
+import { PARTNER_EMAIL, PRIVACY_URL, TERMS_URL } from "@/lib/links";
 
 export function SiteHeader() {
   return (
@@ -34,6 +34,9 @@ export function SiteFooter() {
           <Link href="/partners" className="hover:text-foreground">
             입점 안내
           </Link>
+          <Link href="/partners/apply" className="hover:text-foreground">
+            입점 신청서
+          </Link>
           <a href={TERMS_URL} className="hover:text-foreground">
             이용약관
           </a>
@@ -41,8 +44,9 @@ export function SiteFooter() {
             개인정보처리방침
           </a>
         </div>
-        <p className="mt-8 leading-6">맘픽은 0~24개월 아이를 키우는 보호자를 위한 동네 육아 서비스예요. 지금은 데모 버전으로 운영 중이에요.</p>
-        <p className="mt-2 font-bold text-sub">© 2026 MomPick</p>
+        <p className="mt-8 leading-6">맘픽은 0~24개월 아이를 키우는 보호자를 위한 동네 육아 서비스예요. 지금은 동네 커뮤니티와 중고거래를 먼저 열었어요.</p>
+        <p className="mt-2 leading-6">문의 <a href={`mailto:${PARTNER_EMAIL}`} className="font-semibold text-sub hover:text-foreground">{PARTNER_EMAIL}</a></p>
+        <p className="mt-2 font-bold text-sub">© MomPick</p>
       </div>
     </footer>
   );

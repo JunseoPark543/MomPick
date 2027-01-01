@@ -21,7 +21,10 @@ export default function HomePage() {
         <p className="mt-6 max-w-[560px] text-[18px] leading-[1.75] text-sub md:text-[20px]">
           출산을 준비하는 예비 부모부터 0~24개월 아이를 키우는 보호자까지. 동네 이웃과 육아용품을 나누고, 출산 후에는 같은 달에 태어난 아이의 부모와 이야기해요.
         </p>
-        <a href={APP_WEB_URL} className="mt-10 inline-block text-[17px] font-semibold text-brand hover:underline">
+        <a
+          href={APP_WEB_URL}
+          className="mt-10 inline-flex min-h-13 items-center justify-center rounded-full border border-brand/35 bg-brand/10 px-6 text-[17px] font-bold text-foreground transition-colors hover:bg-brand/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+        >
           웹에서 맘픽 둘러보기 ↗
         </a>
       </section>
