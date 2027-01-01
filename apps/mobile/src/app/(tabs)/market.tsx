@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ComponentProps } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import KeepWords from '@/components/market/KeepWords';
 import KidsCafeRow from '@/components/market/KidsCafeRow';
@@ -10,22 +10,33 @@ import ProductCard from '@/components/market/ProductCard';
 import ProductGrid from '@/components/market/ProductGrid';
 import TopBar from '@/components/TopBar';
 import { colors } from '@/constants/theme';
-import { ageTone, byYoungest, fromBirth, kidsCafes, matchesCafe, openReservation, shortName, type KidsCafe } from '@/lib/kidsCafes';
+import { byYoungest, fromBirth, kidsCafes, matchesCafe, openReservation, shortName, type KidsCafe } from '@/lib/kidsCafes';
 import { fetchBabyFoods, type Product } from '@/lib/market';
 import { fetchPartnerCafes, matchesPartnerCafe, type PartnerCafe } from '@/lib/partnerCafes';
 import { useProfile } from '@/lib/profile';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
-
 const muted = '#6F645E';
+const line = '#EEE8E3';
 const birthCafes = kidsCafes.filter(fromBirth);
 const openBirthCafes = () => router.push({ pathname: '/market/kids-cafes', params: { from: 'birth' } });
+const APPLY_URL = 'https://mompik.com/partners/apply';
 
-// 마켓 홈: 검색 / 카테고리 / 배너 / 맘픽 제휴 키즈카페(공개된 곳이 있을 때) / 0세부터 갈 수 있는 키즈카페 / 이유식
+// 입점 신청서의 업종과 같은 네 가지 (대표 페이지 /partners/apply 와 이름을 맞춘다)
+const CATEGORIES = [
+  { key: 'kids', label: '키즈카페·놀이공간' },
+  { key: 'food', label: '이유식·유아 식품' },
+  { key: 'goods', label: '유아용품·완구·의류' },
+  { key: 'etc', label: '사진관·체험·기타' },
+] as const;
+type CategoryKey = (typeof CATEGORIES)[number]['key'];
+type Tab = 'all' | CategoryKey;
+
+// 마켓 홈: 검색 / 카테고리 탭 / 카테고리별 목록. 아직 입점한 곳이 없는 카테고리는 "입점 준비 중"으로 보여 준다.
 export default function MarketScreen() {
   const { profile } = useProfile();
   const neighborhood = profile?.neighborhood ?? null;
   const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<Tab>('all');
   const [foods, setFoods] = useState<Product[]>([]);
   const [foodState, setFoodState] = useState<'loading' | 'failed' | 'ready'>('loading');
   const [partners, setPartners] = useState<PartnerCafe[]>([]);
@@ -53,7 +64,7 @@ export default function MarketScreen() {
 
   // 내 구의 지점을 먼저, 그다음 어린 연령부터
   const mine = neighborhood?.sigungu;
-  const featured = [...birthCafes].sort((a, b) => Number(b.district === mine) - Number(a.district === mine) || byYoungest(a, b));
+  const featured = [...kidsCafes].sort((a, b) => Number(b.district === mine) - Number(a.district === mine) || byYoungest(a, b));
   const q = query.trim();
 
   return (
@@ -77,6 +88,7 @@ export default function MarketScreen() {
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.search}>
+          <Ionicons name="search" size={20} color={muted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -88,93 +100,53 @@ export default function MarketScreen() {
           />
           {q ? (
             <Pressable accessibilityLabel="검색어 지우기" onPress={() => setQuery('')} hitSlop={10}>
-              <Ionicons name="close-circle" size={22} color={muted} />
+              <Ionicons name="close-circle" size={20} color={muted} />
             </Pressable>
-          ) : (
-            <Ionicons name="search" size={22} color="#C8404B" />
-          )}
+          ) : null}
         </View>
 
         {q ? (
           <SearchResults query={q} foods={foods} partners={partners} partnerCovers={partnerCovers} />
         ) : (
           <>
-            <View style={styles.tiles}>
-              <CategoryTile
-                title="키즈카페"
-                caption={partners.length ? `제휴 ${partners.length} · 서울형 ${kidsCafes.length}곳` : `서울형 ${kidsCafes.length}곳`}
-                icon="balloon"
-                iconColor={colors.primary}
-                background="#FFEDE9"
-                onPress={() => router.push('/market/kids-cafes')}
-              />
-              <CategoryTile
-                title="이유식"
-                caption="주문 준비 중"
-                icon="nutrition"
-                iconColor="#E8A23A"
-                background="#FFF3DE"
-                onPress={() => router.push('/market/babyfood')}
-              />
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`우리 아이 첫 키즈카페, 0세부터 갈 수 있는 ${birthCafes.length}곳 보기`}
-              onPress={openBirthCafes}
-              style={({ pressed }) => [styles.banner, pressed && styles.pressed]}>
-              <View style={styles.bannerText}>
-                <Text style={styles.bannerLabel}>서울형 키즈카페</Text>
-                <View>
-                  <KeepWords text="우리 아이 첫 키즈카페" style={styles.bannerTitle} gap={6} />
-                  <Text style={styles.bannerTitle}>0세부터 {birthCafes.length}곳</Text>
-                </View>
-              </View>
-              <View style={styles.balloons} importantForAccessibility="no-hide-descendants">
-                <Ionicons name="balloon" size={50} color="#FFFFFF" style={[styles.balloon, { left: 26, top: 0 }]} />
-                <Ionicons name="balloon" size={56} color={colors.primary} style={[styles.balloon, { left: 0, top: 18 }]} />
-                <Ionicons name="balloon" size={48} color="#F4B740" style={[styles.balloon, { left: 46, top: 28 }]} />
-              </View>
-            </Pressable>
-
-            {partners.length ? (
-              <>
-                <SectionHeader title="맘픽 제휴 키즈카페" onMore={() => router.push('/market/partner-cafes')} />
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
-                  {partners.map((c) => (
-                    <PartnerCafeTile key={c.id} cafe={c} cover={partnerCovers[c.photos[0]]} />
-                  ))}
-                </ScrollView>
-              </>
-            ) : null}
-
-            <SectionHeader title="0세부터 갈 수 있는 키즈카페" onMore={openBirthCafes} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
-              {featured.map((c) => (
-                <CafeCard key={c.name} cafe={c} />
-              ))}
-            </ScrollView>
-
-            <View style={styles.divider} />
-            <SectionHeader title="이유식" tag="주문 준비 중" onMore={() => router.push('/market/babyfood')} />
-            {foodState === 'loading' ? (
-              <ActivityIndicator color={colors.primary} style={styles.loading} />
-            ) : foods.length ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
-                {foods.map((p) => (
-                  <ProductCard key={p.id} product={p} width={140} />
+            <View style={styles.tabsWrap}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+                {[{ key: 'all' as const, label: '전체' }, ...CATEGORIES].map((t) => (
+                  <Pressable
+                    key={t.key}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: tab === t.key }}
+                    onPress={() => setTab(t.key)}
+                    style={[styles.tab, tab === t.key && styles.tabOn]}>
+                    <Text style={[styles.tabLabel, tab === t.key && styles.tabLabelOn]}>{t.label}</Text>
+                  </Pressable>
                 ))}
               </ScrollView>
-            ) : (
-              <Text style={styles.empty}>
-                {foodState === 'failed' ? '상품을 불러오지 못했어요. 잠시 후 다시 열어 주세요.' : '아직 등록된 이유식이 없어요.'}
-              </Text>
-            )}
+            </View>
 
-            <View style={styles.divider} />
-            <Text style={styles.note}>
-              서울형 키즈카페 정보는 서울시 공개 자료를 모은 것이에요. 이용 연령과 예약은 방문 전에 서울시 예약 사이트에서 확인해 주세요.
-            </Text>
+            <View style={styles.sections}>
+              {tab === 'all' || tab === 'kids' ? (
+                <KidsSection partners={partners} partnerCovers={partnerCovers} featured={featured} limit={tab === 'all' ? 4 : 12} />
+              ) : null}
+              {tab === 'all' || tab === 'food' ? <FoodSection foods={foods} state={foodState} /> : null}
+              {tab === 'goods' || tab === 'etc' ? <ComingSoon label={CATEGORIES.find((c) => c.key === tab)?.label ?? ''} /> : null}
+              {tab === 'all' ? (
+                <View style={styles.block}>
+                  <Text style={styles.blockTitle}>입점 준비 중인 카테고리</Text>
+                  {CATEGORIES.filter((c) => c.key === 'goods' || c.key === 'etc').map((c) => (
+                    <Pressable key={c.key} accessibilityRole="button" onPress={() => setTab(c.key)} style={styles.plainRow}>
+                      <Text style={styles.plainRowTitle}>{c.label}</Text>
+                      <Ionicons name="chevron-forward" size={18} color={muted} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {tab === 'all' || tab === 'kids' ? (
+                <Text style={styles.note}>
+                  서울형 키즈카페 정보는 서울시 공개 자료를 모은 것이에요. 이용 연령과 예약은 방문 전에 서울시 예약 사이트에서 확인해 주세요.
+                </Text>
+              ) : null}
+            </View>
           </>
         )}
       </ScrollView>
@@ -219,70 +191,114 @@ function SearchResults({ query, foods, partners, partnerCovers }: SearchProps) {
   );
 }
 
-type TileProps = {
-  title: string;
-  caption: string;
-  icon: IconName;
-  iconColor: string;
-  background: string;
-  onPress: () => void;
-};
-
-function CategoryTile({ title, caption, icon, iconColor, background, onPress }: TileProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${caption}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.tile, { backgroundColor: background }, pressed && styles.pressed]}>
-      <Text style={styles.tileTitle}>{title}</Text>
-      <Text style={styles.tileCaption}>{caption}</Text>
-      <Ionicons name={icon} size={44} color={iconColor} style={styles.tileIcon} />
-    </Pressable>
-  );
-}
-
-function SectionHeader({ title, tag, onMore }: { title: string; tag?: string; onMore: () => void }) {
+function SectionHeader({ title, sub, onMore }: { title: string; sub?: string; onMore?: () => void }) {
   return (
     <View style={styles.sectionHeader}>
       <View style={styles.sectionTitleRow}>
         <KeepWords text={title} style={styles.sectionTitle} />
-        {tag ? <Text style={styles.tag}>{tag}</Text> : null}
+        {sub ? <Text style={styles.sectionSub}>{sub}</Text> : null}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${title} 전체보기`} onPress={onMore} style={styles.more}>
-        <Text style={styles.moreLabel}>전체보기</Text>
+      {onMore ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${title} 전체보기`} onPress={onMore} style={styles.more}>
+          <Text style={styles.moreLabel}>전체보기</Text>
+          <Ionicons name="chevron-forward" size={16} color={muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+type KidsSectionProps = {
+  partners: PartnerCafe[];
+  partnerCovers: Record<string, string>;
+  featured: KidsCafe[];
+  limit: number;
+};
+
+function KidsSection({ partners, partnerCovers, featured, limit }: KidsSectionProps) {
+  return (
+    <View style={styles.block}>
+      <SectionHeader title="키즈카페·놀이공간" onMore={() => router.push('/market/kids-cafes')} />
+      {partners.length ? (
+        <>
+          <Text style={styles.subLabel}>맘픽 제휴</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
+            {partners.map((c) => (
+              <PartnerCafeTile key={c.id} cafe={c} cover={partnerCovers[c.photos[0]]} />
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
+      <View style={styles.subRow}>
+        <Text style={styles.subTitle}>서울형 키즈카페 {kidsCafes.length}곳</Text>
+        <Pressable accessibilityRole="link" onPress={openBirthCafes} hitSlop={8}>
+          <Text style={styles.linkLabel}>0세부터 갈 수 있는 {birthCafes.length}곳</Text>
+        </Pressable>
+      </View>
+      {featured.slice(0, limit).map((c) => (
+        <CafeLine key={c.name} cafe={c} />
+      ))}
+      <Pressable accessibilityRole="button" onPress={() => router.push('/market/kids-cafes')} style={styles.moreRow}>
+        <Text style={styles.moreRowLabel}>서울형 키즈카페 모두 보기</Text>
         <Ionicons name="chevron-forward" size={16} color={muted} />
       </Pressable>
     </View>
   );
 }
 
-// 사진 대신 이용 연령을 크게 보여주는 키즈카페 카드
-function CafeCard({ cafe }: { cafe: KidsCafe }) {
-  const tone = ageTone(cafe);
+// 키즈카페 한 줄: 이름과 동네는 왼쪽, 이용 연령은 오른쪽
+function CafeLine({ cafe }: { cafe: KidsCafe }) {
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${cafe.title}, ${cafe.minAge}~${cafe.maxAge}세, ${cafe.dong}`}
       accessibilityHint="서울시 예약 목록을 열어요"
       onPress={() => openReservation(cafe)}
-      style={({ pressed }) => [styles.cafeCard, pressed && styles.pressed]}>
-      <View style={[styles.cafeThumb, { backgroundColor: tone.background }]}>
-        <View style={styles.districtChip}>
-          <Text style={styles.districtLabel}>{cafe.district}</Text>
-        </View>
-        <Text style={[styles.cafeAge, { color: tone.text }]}>
-          {cafe.minAge}~{cafe.maxAge}
-          <Text style={styles.cafeAgeUnit}>세</Text>
-        </Text>
-      </View>
-      <View style={styles.cafeText}>
+      style={({ pressed }) => [styles.cafeLine, pressed && styles.pressed]}>
+      <View style={styles.cafeLineText}>
         <Text style={styles.cafeName} numberOfLines={1}>{shortName(cafe)}</Text>
         <Text style={styles.cafeMeta} numberOfLines={1}>
-          {cafe.dong} · 정원 {cafe.capacity}명
+          {cafe.district} {cafe.dong} · 정원 {cafe.capacity}명
         </Text>
       </View>
+      <Text style={styles.cafeAge}>
+        {cafe.minAge}~{cafe.maxAge}세
+      </Text>
     </Pressable>
+  );
+}
+
+function FoodSection({ foods, state }: { foods: Product[]; state: 'loading' | 'failed' | 'ready' }) {
+  return (
+    <View style={styles.block}>
+      <SectionHeader title="이유식·유아 식품" sub="주문 준비 중" onMore={() => router.push('/market/babyfood')} />
+      {state === 'loading' ? (
+        <ActivityIndicator color={colors.primary} style={styles.loading} />
+      ) : foods.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
+          {foods.map((p) => (
+            <ProductCard key={p.id} product={p} width={140} />
+          ))}
+        </ScrollView>
+      ) : (
+        <Text style={styles.empty}>
+          {state === 'failed' ? '상품을 불러오지 못했어요. 잠시 후 다시 열어 주세요.' : '아직 등록된 상품이 없어요.'}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function ComingSoon({ label }: { label: string }) {
+  return (
+    <View style={styles.block}>
+      <SectionHeader title={label} />
+      <Text style={styles.emptyTitle}>아직 입점한 곳이 없어요</Text>
+      <Text style={styles.empty}>맘픽에 소개하고 싶은 가게가 있다면 입점을 신청해 주세요. 신청서는 대표 사이트에서 작성해요.</Text>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(APPLY_URL)} style={styles.applyButton}>
+        <Text style={styles.applyLabel}>입점 신청하기</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -292,10 +308,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   content: {
-    paddingBottom: 24,
+    paddingBottom: 32,
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.7,
   },
   location: {
     minHeight: 44,
@@ -305,22 +321,20 @@ const styles = StyleSheet.create({
   },
   locationLabel: {
     fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    fontWeight: '700',
+    letterSpacing: -0.4,
     color: colors.text,
   },
   search: {
-    minHeight: 48,
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     marginHorizontal: 16,
-    marginBottom: 14,
-    paddingLeft: 18,
-    paddingRight: 14,
-    borderRadius: 24,
-    borderWidth: 2,
-    borderColor: colors.primary,
+    marginBottom: 6,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: '#F4F1EE',
   },
   searchInput: {
     flex: 1,
@@ -329,71 +343,47 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.text,
   },
-  tiles: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 16,
-    marginBottom: 16,
+  tabsWrap: {
+    borderBottomWidth: 1,
+    borderBottomColor: line,
   },
-  tile: {
-    flex: 1,
-    height: 116,
-    gap: 2,
-    padding: 16,
-    borderRadius: 16,
-    overflow: 'hidden',
+  tabs: {
+    paddingHorizontal: 8,
   },
-  tileTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    lineHeight: 28,
-    color: colors.text,
+  tab: {
+    minHeight: 46,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
-  tileCaption: {
-    fontSize: 14,
-    lineHeight: 20,
+  tabOn: {
+    borderBottomColor: colors.text,
+  },
+  tabLabel: {
+    fontSize: 16,
     color: muted,
   },
-  tileIcon: {
-    position: 'absolute',
-    right: 10,
-    bottom: 6,
-  },
-  banner: {
-    minHeight: 128,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginHorizontal: 16,
-    marginBottom: 24,
-    padding: 20,
-    borderRadius: 16,
-    backgroundColor: colors.text,
-    overflow: 'hidden',
-  },
-  bannerText: {
-    flex: 1,
-    gap: 6,
-  },
-  bannerLabel: {
-    fontSize: 13,
+  tabLabelOn: {
     fontWeight: '700',
-    color: '#FFC9C4',
+    color: colors.text,
   },
-  bannerTitle: {
-    fontSize: 21,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    lineHeight: 28,
-    color: '#FFFFFF',
+  sections: {
+    paddingTop: 8,
   },
-  balloons: {
-    width: 94,
-    height: 88,
+  block: {
+    paddingBottom: 12,
+    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: line,
   },
-  balloon: {
-    position: 'absolute',
+  blockTitle: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 4,
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.text,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -406,25 +396,18 @@ const styles = StyleSheet.create({
   sectionTitleRow: {
     flexShrink: 1,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: 8,
   },
   sectionTitle: {
     flexShrink: 1,
-    fontSize: 19,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.4,
     color: colors.text,
   },
-  tag: {
-    overflow: 'hidden',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: '#F4F1EE',
+  sectionSub: {
     fontSize: 13,
-    fontWeight: '500',
-    lineHeight: 18,
     color: muted,
   },
   more: {
@@ -438,53 +421,54 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: muted,
   },
+  subRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
+  subLabel: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#4A403B',
+  },
+  subTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#4A403B',
+  },
+  linkLabel: {
+    fontSize: 14,
+    color: '#AC3845',
+    textDecorationLine: 'underline',
+  },
   carousel: {
     gap: 10,
     paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 24,
+    paddingTop: 8,
+    paddingBottom: 8,
   },
-  cafeCard: {
-    width: 148,
-    gap: 8,
+  cafeLine: {
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: line,
   },
-  cafeThumb: {
-    height: 112,
-    justifyContent: 'flex-end',
-    padding: 12,
-    borderRadius: 14,
-  },
-  districtChip: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: '#FFFFFF',
-  },
-  districtLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    lineHeight: 18,
-    color: '#4A403B',
-  },
-  cafeAge: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -1,
-    lineHeight: 32,
-  },
-  cafeAgeUnit: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0,
-  },
-  cafeText: {
+  cafeLineText: {
+    flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   cafeName: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     lineHeight: 22,
     color: colors.text,
@@ -494,24 +478,72 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: muted,
   },
-  divider: {
-    height: 8,
-    marginBottom: 16,
-    backgroundColor: '#F4F1EE',
+  cafeAge: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  moreRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    borderTopWidth: 1,
+    borderTopColor: line,
+  },
+  moreRowLabel: {
+    fontSize: 15,
+    color: '#4A403B',
+  },
+  plainRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+  },
+  plainRowTitle: {
+    fontSize: 16,
+    color: colors.text,
   },
   loading: {
     marginVertical: 24,
   },
+  emptyTitle: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.text,
+  },
   empty: {
     paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 24,
+    paddingTop: 6,
+    paddingBottom: 8,
     fontSize: 15,
     lineHeight: 22,
     color: muted,
   },
+  applyButton: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    marginHorizontal: 16,
+    marginTop: 8,
+    paddingHorizontal: 18,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.text,
+  },
+  applyLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.text,
+  },
   note: {
     paddingHorizontal: 16,
+    paddingTop: 4,
     fontSize: 13,
     lineHeight: 20,
     color: muted,
@@ -521,7 +553,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 4,
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.text,
   },
   resultGrid: {
