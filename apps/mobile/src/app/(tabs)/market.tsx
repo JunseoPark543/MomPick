@@ -6,7 +6,6 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, Te
 import KeepWords from '@/components/market/KeepWords';
 import KidsCafeRow from '@/components/market/KidsCafeRow';
 import { PartnerCafeCard, PartnerCafeTile } from '@/components/market/PartnerCafeCard';
-import ProductCard from '@/components/market/ProductCard';
 import ProductGrid from '@/components/market/ProductGrid';
 import TopBar from '@/components/TopBar';
 import { colors } from '@/constants/theme';
@@ -23,10 +22,10 @@ const APPLY_URL = 'https://mompik.com/partners/apply';
 
 // 입점 신청서의 업종과 같은 네 가지 (대표 페이지 /partners/apply 와 이름을 맞춘다)
 const CATEGORIES = [
-  { key: 'kids', label: '키즈카페·놀이공간' },
-  { key: 'food', label: '이유식·유아 식품' },
-  { key: 'goods', label: '유아용품·완구·의류' },
-  { key: 'etc', label: '사진관·체험·기타' },
+  { key: 'kids', label: '키즈카페·놀이공간', short: '키즈카페', icon: 'balloon', ready: true },
+  { key: 'food', label: '이유식·유아 식품', short: '이유식', icon: 'restaurant', ready: true },
+  { key: 'goods', label: '유아용품·완구·의류', short: '유아용품', icon: 'shirt', ready: false },
+  { key: 'etc', label: '사진관·체험·기타', short: '체험·기타', icon: 'camera', ready: false },
 ] as const;
 type CategoryKey = (typeof CATEGORIES)[number]['key'];
 type Tab = 'all' | CategoryKey;
@@ -88,7 +87,6 @@ export default function MarketScreen() {
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.search}>
-          <Ionicons name="search" size={20} color={muted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -103,26 +101,50 @@ export default function MarketScreen() {
               <Ionicons name="close-circle" size={20} color={muted} />
             </Pressable>
           ) : null}
+          <Ionicons name="search" size={24} color={colors.primary} />
         </View>
 
         {q ? (
           <SearchResults query={q} foods={foods} partners={partners} partnerCovers={partnerCovers} />
         ) : (
           <>
-            <View style={styles.tabsWrap}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-                {[{ key: 'all' as const, label: '전체' }, ...CATEGORIES].map((t) => (
+            <View style={styles.iconGrid}>
+              {CATEGORIES.map((c) => {
+                const on = tab === c.key;
+                return (
                   <Pressable
-                    key={t.key}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: tab === t.key }}
-                    onPress={() => setTab(t.key)}
-                    style={[styles.tab, tab === t.key && styles.tabOn]}>
-                    <Text style={[styles.tabLabel, tab === t.key && styles.tabLabelOn]}>{t.label}</Text>
+                    key={c.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={c.label}
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setTab(on ? 'all' : c.key)}
+                    style={styles.iconItem}>
+                    <View style={[styles.iconCircle, on && styles.iconCircleOn]}>
+                      <Ionicons name={c.icon} size={30} color={on ? '#FFFFFF' : colors.primary} />
+                    </View>
+                    <Text style={[styles.iconLabel, on && styles.iconLabelOn]} numberOfLines={1}>
+                      {c.short}
+                    </Text>
+                    {c.ready ? null : <Text style={styles.iconSoon}>준비 중</Text>}
                   </Pressable>
-                ))}
-              </ScrollView>
+                );
+              })}
             </View>
+
+            {tab === 'all' ? (
+              <Pressable accessibilityRole="link" onPress={() => Linking.openURL(APPLY_URL)} style={styles.banner}>
+                <View style={styles.bannerText}>
+                  <Text style={styles.bannerSmall}>육아 가게 사장님이세요?</Text>
+                  <Text style={styles.bannerTitle}>맘픽 마켓 입점 모집</Text>
+                  <Text style={styles.bannerSub}>입점비 · 수수료 · 광고비 0원</Text>
+                </View>
+                <View style={styles.bannerCta}>
+                  <Text style={styles.bannerCtaLabel}>신청하기</Text>
+                </View>
+              </Pressable>
+            ) : (
+              <View style={styles.divider} />
+            )}
 
             <View style={styles.sections}>
               {tab === 'all' || tab === 'kids' ? (
@@ -130,17 +152,6 @@ export default function MarketScreen() {
               ) : null}
               {tab === 'all' || tab === 'food' ? <FoodSection foods={foods} state={foodState} /> : null}
               {tab === 'goods' || tab === 'etc' ? <ComingSoon label={CATEGORIES.find((c) => c.key === tab)?.label ?? ''} /> : null}
-              {tab === 'all' ? (
-                <View style={styles.block}>
-                  <Text style={styles.blockTitle}>입점 준비 중인 카테고리</Text>
-                  {CATEGORIES.filter((c) => c.key === 'goods' || c.key === 'etc').map((c) => (
-                    <Pressable key={c.key} accessibilityRole="button" onPress={() => setTab(c.key)} style={styles.plainRow}>
-                      <Text style={styles.plainRowTitle}>{c.label}</Text>
-                      <Ionicons name="chevron-forward" size={18} color={muted} />
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
               {tab === 'all' || tab === 'kids' ? (
                 <Text style={styles.note}>
                   서울형 키즈카페 정보는 서울시 공개 자료를 모은 것이에요. 이용 연령과 예약은 방문 전에 서울시 예약 사이트에서 확인해 주세요.
@@ -255,15 +266,21 @@ function CafeLine({ cafe }: { cafe: KidsCafe }) {
       accessibilityHint="서울시 예약 목록을 열어요"
       onPress={() => openReservation(cafe)}
       style={({ pressed }) => [styles.cafeLine, pressed && styles.pressed]}>
+      <View style={styles.cafeThumb}>
+        <Ionicons name="balloon" size={28} color="#D9CFC8" />
+      </View>
       <View style={styles.cafeLineText}>
         <Text style={styles.cafeName} numberOfLines={1}>{shortName(cafe)}</Text>
         <Text style={styles.cafeMeta} numberOfLines={1}>
           {cafe.district} {cafe.dong} · 정원 {cafe.capacity}명
         </Text>
+        <View style={styles.tagRow}>
+          <Text style={styles.tag}>
+            {cafe.minAge}~{cafe.maxAge}세
+          </Text>
+          {cafe.minAge === 0 ? <Text style={[styles.tag, styles.tagBrand]}>0세 가능</Text> : null}
+        </View>
       </View>
-      <Text style={styles.cafeAge}>
-        {cafe.minAge}~{cafe.maxAge}세
-      </Text>
     </Pressable>
   );
 }
@@ -275,11 +292,9 @@ function FoodSection({ foods, state }: { foods: Product[]; state: 'loading' | 'f
       {state === 'loading' ? (
         <ActivityIndicator color={colors.primary} style={styles.loading} />
       ) : foods.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
-          {foods.map((p) => (
-            <ProductCard key={p.id} product={p} width={140} />
-          ))}
-        </ScrollView>
+        <View style={styles.foodGrid}>
+          <ProductGrid products={foods} />
+        </View>
       ) : (
         <Text style={styles.empty}>
           {state === 'failed' ? '상품을 불러오지 못했어요. 잠시 후 다시 열어 주세요.' : '아직 등록된 상품이 없어요.'}
@@ -326,15 +341,131 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   search: {
-    minHeight: 46,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     marginHorizontal: 16,
-    marginBottom: 6,
+    marginBottom: 14,
+    paddingLeft: 18,
+    paddingRight: 14,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    backgroundColor: '#FFFFFF',
+  },
+  iconGrid: {
+    flexDirection: 'row',
+    paddingHorizontal: 8,
+    paddingBottom: 14,
+  },
+  iconItem: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    gap: 6,
+  },
+  iconCircle: {
+    width: 62,
+    height: 62,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: '#FFF1F2',
+  },
+  iconCircleOn: {
+    backgroundColor: colors.primary,
+  },
+  iconLabel: {
+    fontSize: 14,
+    color: colors.text,
+  },
+  iconLabelOn: {
+    fontWeight: '700',
+  },
+  iconSoon: {
+    marginTop: -4,
+    fontSize: 11,
+    color: muted,
+  },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingVertical: 18,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    backgroundColor: '#FDECEE',
+  },
+  bannerText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  bannerSmall: {
+    fontSize: 13,
+    color: '#AC3845',
+  },
+  bannerTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    color: colors.text,
+  },
+  bannerSub: {
+    marginTop: 2,
+    fontSize: 13,
+    color: muted,
+  },
+  bannerCta: {
+    minHeight: 36,
+    justifyContent: 'center',
     paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
+  },
+  bannerCtaLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  divider: {
+    borderTopWidth: 8,
+    borderTopColor: '#F4F1EE',
+  },
+  foodGrid: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
+  cafeThumb: {
+    width: 64,
+    height: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: 10,
     backgroundColor: '#F4F1EE',
+  },
+  tagRow: {
+    flexDirection: 'row',
+    gap: 4,
+    marginTop: 4,
+  },
+  tag: {
+    overflow: 'hidden',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: '#F4F1EE',
+    fontSize: 12,
+    color: '#4A403B',
+  },
+  tagBrand: {
+    backgroundColor: '#FDECEE',
+    color: '#AC3845',
   },
   searchInput: {
     flex: 1,
@@ -373,9 +504,9 @@ const styles = StyleSheet.create({
   },
   block: {
     paddingBottom: 12,
-    marginBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: line,
+    marginBottom: 4,
+    borderBottomWidth: 8,
+    borderBottomColor: '#F4F1EE',
   },
   blockTitle: {
     paddingHorizontal: 16,
